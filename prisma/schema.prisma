@@ -1,0 +1,249 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Papel {
+  ADMIN
+  MEMBRO
+  LEITOR
+}
+enum TipoCard {
+  EPIC
+  FEATURE
+  USER_STORY
+  TASK
+  BUG
+}
+enum CategoriaStatus {
+  PENDENTE
+  EM_PROGRESSO
+  CONCLUIDO
+}
+enum TipoDado {
+  TEXTO_CURTO
+  TEXTO_LONGO
+  NUMERO
+  DATA
+  LISTA
+  MULTISSELECAO
+  USUARIO
+  CHECKBOX
+  MOEDA
+  URL
+  FORMULA
+  VINCULO
+}
+
+model User {
+  id         String   @id @default(cuid())
+  nome       String
+  email      String   @unique
+  senhaHash  String
+  papel      Papel    @default(MEMBRO)
+  avatarCor  String   @default("#0F766E")
+  ativo      Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  boardsCriados Board[]
+  memberships   BoardMember[]
+  assignments   WorkItemAssignee[]
+  workItems     WorkItem[]  @relation("CriadoPor")
+  comments      Comment[]
+  attachments   Attachment[]
+  activities    ActivityLog[]
+  preferences   UserBoardPreference[]
+}
+
+model Board {
+  id            String   @id @default(cuid())
+  nome          String
+  prefixo       String   @unique
+  cor           String   @default("#0F766E")
+  proximoNumero Int      @default(1)
+  configuracoes Json     @default("{}")
+  criadoPorId   String
+  criadoPor     User     @relation(fields: [criadoPorId], references: [id])
+  archivedAt    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  members     BoardMember[]
+  columns     Column[]
+  items       WorkItem[]
+  visibility  BoardFieldVisibility[]
+  preferences UserBoardPreference[]
+}
+
+model BoardMember {
+  boardId String
+  userId  String
+  papel   Papel  @default(MEMBRO)
+  board   Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([boardId, userId])
+}
+
+model Column {
+  id              String          @id @default(cuid())
+  boardId         String
+  nome            String
+  cor             String          @default("#6B7280")
+  ordem           Int
+  categoriaStatus CategoriaStatus @default(PENDENTE)
+  limiteWip       Int?
+  board           Board           @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  items           WorkItem[]
+  @@index([boardId, ordem])
+}
+
+model WorkItem {
+  id             String    @id @default(cuid())
+  boardId        String
+  numero         Int
+  tipo           TipoCard
+  titulo         String
+  descricao      String    @default("")
+  columnId       String
+  parentId       String?
+  ordemNaColuna  Int       @default(0)
+  criadoPorId    String
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  board     Board    @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  column    Column   @relation(fields: [columnId], references: [id])
+  parent    WorkItem?  @relation("Hierarquia", fields: [parentId], references: [id])
+  children  WorkItem[] @relation("Hierarquia")
+  criadoPor User     @relation("CriadoPor", fields: [criadoPorId], references: [id])
+  assignees WorkItemAssignee[]
+  values    FieldValue[]
+  comments  Comment[]
+  attachments Attachment[]
+  activities  ActivityLog[]
+
+  @@unique([boardId, numero])
+  @@index([parentId])
+  @@index([columnId, ordemNaColuna])
+}
+
+model WorkItemAssignee {
+  workItemId String
+  userId     String
+  workItem   WorkItem @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([workItemId, userId])
+}
+
+model FieldDefinition {
+  id              String   @id @default(cuid())
+  nome            String
+  tipoDado        TipoDado
+  config          Json     @default("{}")
+  isSystemDefault Boolean  @default(false)
+  chaveSistema    String?  @unique
+  secaoPadrao     String   @default("Comuns a todos")
+  deletedAt       DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  typeConfigs FieldTypeConfig[]
+  visibility  BoardFieldVisibility[]
+  values      FieldValue[]
+}
+
+model FieldTypeConfig {
+  id          String   @id @default(cuid())
+  fieldId     String
+  tipoCard    TipoCard
+  ativo       Boolean  @default(true)
+  obrigatorio Boolean  @default(false)
+  secaoId     String?
+  ordem       Int      @default(0)
+  field       FieldDefinition @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  secao       FormSection?    @relation(fields: [secaoId], references: [id], onDelete: SetNull)
+  @@unique([fieldId, tipoCard])
+}
+
+model FormSection {
+  id       String   @id @default(cuid())
+  tipoCard TipoCard
+  nome     String
+  ordem    Int      @default(0)
+  isSystem Boolean  @default(false)
+  fields   FieldTypeConfig[]
+}
+
+model BoardFieldVisibility {
+  boardId             String
+  fieldId             String
+  tipoCard            TipoCard
+  visivelNoFormulario Boolean @default(true)
+  visivelNoCard       Boolean @default(false)
+  board Board           @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  field FieldDefinition @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  @@id([boardId, fieldId, tipoCard])
+}
+
+model FieldValue {
+  workItemId String
+  fieldId    String
+  valor      Json
+  workItem   WorkItem        @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  field      FieldDefinition @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  @@id([workItemId, fieldId])
+}
+
+model Comment {
+  id         String   @id @default(cuid())
+  workItemId String
+  userId     String
+  texto      String
+  createdAt  DateTime @default(now())
+  workItem   WorkItem @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id])
+}
+
+model Attachment {
+  id         String   @id @default(cuid())
+  workItemId String
+  userId     String
+  nome       String
+  mime       String
+  tamanho    Int
+  storageKey String
+  createdAt  DateTime @default(now())
+  workItem   WorkItem @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id])
+}
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  workItemId String
+  userId     String
+  acao       String
+  antes      Json?
+  depois     Json?
+  createdAt  DateTime @default(now())
+  workItem   WorkItem @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id])
+  @@index([workItemId, createdAt])
+}
+
+model UserBoardPreference {
+  userId            String
+  boardId           String
+  nivelSelecionado  TipoCard @default(USER_STORY)
+  visao             String   @default("board")
+  filhosExpandidos  Boolean  @default(true)
+  filtros           Json     @default("{}")
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  board Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  @@id([userId, boardId])
+}

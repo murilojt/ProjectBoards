@@ -1,0 +1,17 @@
+@import "@fontsource-variable/inter";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+body { @apply bg-fundo text-texto font-sans antialiased; }
+:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg border border-borda bg-white px-3 py-2 text-sm font-medium text-texto hover:bg-fundo disabled:opacity-50; }
+  .btn-primario { @apply border-marca bg-marca text-white hover:bg-marca-escuro; }
+  .btn-perigo { @apply border-bug bg-bug text-white hover:bg-red-700; }
+  .campo { @apply w-full rounded-lg border border-borda bg-white px-3 py-2 text-sm placeholder:text-suave; }
+  .rotulo { @apply mb-1 block text-sm font-medium; }
+  .painel { @apply rounded-xl border border-borda bg-white shadow-card; }
+}
