@@ -88,3 +88,7 @@ As regras são validadas nos serviços (backend), não só escondidas na interfa
 - Descrição do card usa texto simples (editor rico fica para uma próxima versão).
 - Empacotamento desktop (Tauri/Electron) não iniciado.
 - SSO: basta adicionar providers em `src/server/auth/config.ts`.
+
+## Demonstração em arquivo único (sem servidor)
+
+`demo/index.html` é uma versão autocontida (HTML + JavaScript puro, dados no `localStorage`) com o exemplo **Projetos SAP**. Basta abrir o arquivo no navegador, ou publicá-lo no GitHub Pages. Use o seletor **Perfil (demonstração)** na barra lateral para alternar entre Administrador, Membro e Leitor. Não substitui o sistema completo: não há login real nem anexos.
