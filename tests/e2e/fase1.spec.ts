@@ -35,6 +35,7 @@ test("admin cria board, vê colunas padrão e adiciona coluna com WIP", async ({
     await expect(page.getByRole("region", { name: n })).toBeVisible();
   }
   await page.getByRole("link", { name: "Personalizar" }).click();
+  await page.getByRole("link", { name: "Colunas e fluxo" }).click();
   const novo = page.locator("form", { hasText: "Adicionar coluna" });
   await novo.getByLabel("Nome da coluna").fill("Bloqueado");
   await novo.getByLabel("Limite de WIP").fill("2");

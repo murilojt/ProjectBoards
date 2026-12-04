@@ -1,0 +1,90 @@
+# Quadros
+
+Sistema web de gestão de cards em boards (estilo Kanban) com hierarquia **Epic → Feature → User Story → Task / Bug** e campos personalizáveis por tipo. Interface em português do Brasil.
+
+**Stack:** Next.js 15 (App Router) · TypeScript · PostgreSQL + Prisma · Auth.js · Tailwind CSS · dnd-kit · Zod · Vitest · Playwright.
+
+## Como rodar localmente
+
+Pré-requisitos: Node 20+ e PostgreSQL 14+ (ou Docker).
+
+```bash
+# 1. dependências
+npm install
+
+# 2. banco de dados (opção Docker; ou use um Postgres seu e ajuste DATABASE_URL)
+docker compose up -d
+
+# 3. variáveis de ambiente
+cp .env.example .env        # edite AUTH_SECRET, ADMIN_EMAIL e ADMIN_SENHA
+
+# 4. cria as tabelas e o primeiro administrador + campos padrão do sistema
+npm run setup
+
+# 5. sobe o sistema
+npm run dev                 # http://localhost:3000
+```
+
+Em produção: `npm run build && npm start`.
+
+### Variáveis de ambiente
+
+| Variável | Para quê |
+|---|---|
+| `DATABASE_URL` | Conexão PostgreSQL |
+| `AUTH_SECRET` | Segredo das sessões (gere com `openssl rand -base64 32`) |
+| `ADMIN_NOME`, `ADMIN_EMAIL`, `ADMIN_SENHA` | Primeiro administrador, criado por `npm run db:seed` |
+| `STORAGE_DIR` | (opcional) pasta dos anexos; padrão `./storage` |
+
+### Como criar o primeiro administrador
+
+Defina `ADMIN_EMAIL`/`ADMIN_SENHA` no `.env` e rode `npm run db:seed` (ou `npm run setup`). O comando é idempotente: se o e-mail já existe, nada é alterado. Depois, entre em `/entrar` e crie outros usuários em **Administração → Usuários**.
+
+Não há dados de exemplo: você cria boards e cards manualmente. O seed só garante o administrador e os campos padrão do sistema (Status, Responsável, Prioridade, Story points).
+
+## Testes
+
+```bash
+npm test                    # Vitest: regras de negócio (hierarquia, permissões, campos obrigatórios, fórmulas, progresso)
+npm run build && npm run e2e  # Playwright: fluxos principais (usa a porta 3100)
+```
+
+Os testes de serviço usam o banco do `.env` e limpam o que criam (prefixos `zt-`/`zc-`).
+Se o Chromium do Playwright já estiver instalado em outro caminho, defina `CHROMIUM_PATH`.
+
+## Estrutura
+
+```
+prisma/              schema, migrações e seed
+src/server/domain/   regras puras: hierarquia, permissões, progresso, fórmulas, valores
+src/server/services/ casos de uso (validam permissão e regras; únicos que tocam no banco)
+src/server/actions*  Server Actions chamadas pela UI (sempre delegam aos serviços)
+src/app/             páginas (App Router) e rotas de API (auth, busca, anexos)
+src/components/      UI: board, detalhe do card, campos, backlog, layout
+tests/               unit (Vitest) e e2e (Playwright)
+```
+
+## Permissões
+
+| Papel | Pode |
+|---|---|
+| Administrador | tudo: campos (criar/editar/excluir), formulários por tipo, usuários, boards |
+| Membro | criar/editar cards, comentar, mover, mostrar/ocultar campos nos boards onde participa |
+| Leitor | somente visualizar |
+
+As regras são validadas nos serviços (backend), não só escondidas na interface. A exclusão de campos exige administrador e é *soft delete* (os valores preenchidos são apagados).
+
+## Regras de negócio
+
+- Pai de cada tipo: Feature→Epic, User Story→Feature, Task/Bug→User Story (Bug pode ficar solto). Pai e filho precisam estar no **mesmo board** (a regra está isolada em `src/server/domain/hierarchy.ts`).
+- Mover o card entre colunas altera o status e registra no histórico. Coluna com WIP excedido fica destacada em vermelho.
+- Campo obrigatório bloqueia a criação do card, com mensagem clara. Campos ocultos em um board não são exigidos nele.
+- Campos padrão do sistema aparecem em todos os boards (atuais e futuros) e podem ser ocultados por board.
+
+## Pendências / próximos passos
+
+- Linha do tempo (visão) e raias (swimlanes) ainda não implementadas.
+- Abas "Regras e automações" e "Permissões" do board: "em breve".
+- Descrição do card usa texto simples (editor rico fica para uma próxima versão).
+- Empacotamento desktop (Tauri/Electron) não iniciado.
+- SSO: basta adicionar providers em `src/server/auth/config.ts`.

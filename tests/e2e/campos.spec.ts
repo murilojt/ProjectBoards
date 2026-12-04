@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
 import { entrar, novoBoard, sufixo } from "./helpers";
+
+const db = new PrismaClient();
+test.afterAll(async () => { await db.fieldDefinition.deleteMany({ where: { nome: { startsWith: "Ambiente " } } }); await db.$disconnect(); });
 
 test("admin cria campo obrigatório só em Bug; criar Bug exige; padrão do sistema oculto por board; backlog", async ({ page }) => {
   const px = "C" + sufixo();
