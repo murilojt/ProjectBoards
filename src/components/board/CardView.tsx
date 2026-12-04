@@ -11,10 +11,10 @@ const FILHOS_POR_NIVEL: Record<string, TipoCard[]> = { EPIC: ["FEATURE"], FEATUR
 const ROTULO_ADD: Record<string, string> = { EPIC: "Adicionar Feature", FEATURE: "Adicionar User Story", USER_STORY: "Adicionar Task / Bug" };
 
 export function CardView({
-  card, expandido, onToggle, onAbrir, onAdicionar, onConcluir, podeEditar, mostrarPai = true,
+  card, expandido, onToggle, onAbrir, onAdicionar, onConcluir, podeEditar, mostrarPai = true, mostrarProgresso = true,
 }: {
   card: CardData; expandido: boolean; onToggle: () => void; onAbrir: (id: string) => void;
-  onAdicionar: (c: CardData) => void; onConcluir: (id: string, v: boolean) => void; podeEditar: boolean; mostrarPai?: boolean;
+  onAdicionar: (c: CardData) => void; onConcluir: (id: string, v: boolean) => void; podeEditar: boolean; mostrarPai?: boolean; mostrarProgresso?: boolean;
 }) {
   const tiposFilho = FILHOS_POR_NIVEL[card.tipo] ?? [];
   const cor = TIPO_INFO[card.tipo].cor;
@@ -31,6 +31,10 @@ export function CardView({
           <p className="flex items-center gap-1.5 text-xs text-suave"><TipoIcon tipo={card.parent.tipo} tamanho={14} /><span className="truncate">{card.parent.titulo}</span></p>
         )}
         {card.chips.length > 0 && <div className="flex flex-wrap gap-1.5">{card.chips.map((c) => <Chip key={c.id} chip={c} />)}</div>}
+        {mostrarProgresso && tiposFilho.length > 0 && card.filhos.length > 0 && (
+          <div className="h-1 overflow-hidden rounded-full bg-gray-200" role="progressbar" aria-label="Progresso dos filhos" aria-valuenow={card.pct} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full bg-marca" style={{ width: `${card.pct}%` }} /></div>
+        )}
         {tiposFilho.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             {tiposFilho.map((tf) => {

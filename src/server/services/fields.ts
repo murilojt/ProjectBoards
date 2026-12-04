@@ -96,6 +96,7 @@ export async function definirCampoNoTipo(user: SessaoUsuario, fieldId: string, t
   exigir(user.papel, "campo:gerenciar");
   const def = await db.fieldDefinition.findFirst({ where: { id: fieldId, deletedAt: null } });
   if (!def) throw new NaoEncontradoError("Campo não encontrado.");
+  if (def.chaveSistema === "status" && (patch.ativo === false || patch.obrigatorio === false)) throw new ValidacaoError("O campo Status é essencial e não pode ser desativado.");
   const cfg = await db.fieldTypeConfig.findUnique({ where: { fieldId_tipoCard: { fieldId, tipoCard } } });
   if (!cfg) {
     if (patch.ativo === false) return;

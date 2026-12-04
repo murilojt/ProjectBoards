@@ -4,11 +4,11 @@ import { PAPEIS } from "@/lib/tipos";
 import { Aviso } from "@/components/layout/Aviso";
 import { Avatar } from "@/components/layout/Avatar";
 import { alterarPapelAction, criarUsuarioAction } from "@/server/actions";
-import { exigir } from "@/server/domain/permissions";
+import { redirect } from "next/navigation";
 
 export default async function Usuarios({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string }> }) {
   const user = await requireUser();
-  exigir(user.papel, "usuario:gerenciar");
+  if (user.papel !== "ADMIN") redirect("/");
   const { erro, ok } = await searchParams;
   const lista = await listarUsuarios(user);
   return (

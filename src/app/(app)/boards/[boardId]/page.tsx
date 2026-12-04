@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireUser } from "@/server/auth/session";
-import { obterBoard } from "@/server/services/boards";
+import { obterBoard, lerConfig } from "@/server/services/boards";
 import { NaoEncontradoError } from "@/server/services/errors";
 import { todosItensDoBoard, obterItem } from "@/server/services/workItems";
 import { formularioDoTipo } from "@/server/services/fields";
@@ -73,7 +73,7 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
       podeEditar={pode(papel, "card:editar")}
       prefs={{ nivel: (["EPIC", "FEATURE", "USER_STORY"].includes(pref.nivelSelecionado) ? pref.nivelSelecionado : "USER_STORY") as "EPIC" | "FEATURE" | "USER_STORY",
         visao: pref.visao as "board" | "lista" | "linha", filhosExpandidos: pref.filhosExpandidos }}
-      camposLista={camposLista} detalhe={detalhe}
+      exibir={lerConfig(board)} camposLista={camposLista} detalhe={detalhe}
     />
   );
 }

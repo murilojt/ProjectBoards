@@ -58,6 +58,7 @@ export type KanbanProps = {
   boardId: string; boardNome: string; cards: CardData[]; colunas: Coluna[]; pessoas: Pessoa[];
   formularios: Record<TipoCard, SecaoDoForm[]>; itensLeves: ItemLeve[]; podeEditar: boolean;
   prefs: { nivel: Nivel; visao: "board" | "lista" | "linha"; filhosExpandidos: boolean };
+  exibir: { mostrarPai: boolean; mostrarProgresso: boolean };
   camposLista: { id: string; nome: string; opcoes: string[] }[]; detalhe: DetalheProps | null;
 };
 
@@ -198,7 +199,7 @@ export function KanbanBoard(p: KanbanProps) {
                   {lista.map((c) => (
                     <CardArrastavel key={c.id} card={c} desabilitado={!p.podeEditar} expandido={aberto[c.id] ?? expandidoGlobal}
                       onToggle={() => setAberto((a) => ({ ...a, [c.id]: !(a[c.id] ?? expandidoGlobal) }))}
-                      onAbrir={abrirCard} onAdicionar={adicionar} onConcluir={concluir} podeEditar={p.podeEditar} />
+                      onAbrir={abrirCard} onAdicionar={adicionar} onConcluir={concluir} podeEditar={p.podeEditar} mostrarPai={p.exibir.mostrarPai} mostrarProgresso={p.exibir.mostrarProgresso} />
                   ))}
                 </ColunaView>
               );

@@ -60,3 +60,16 @@ export async function excluirBoard(user: SessaoUsuario, boardId: string) {
   exigir(papel, "board:excluir");
   return db.board.update({ where: { id: boardId }, data: { archivedAt: new Date() } });
 }
+
+export type ConfigBoard = { mostrarPai?: boolean; mostrarProgresso?: boolean };
+
+export function lerConfig(board: { configuracoes: unknown }): Required<ConfigBoard> {
+  const c = (board.configuracoes ?? {}) as ConfigBoard;
+  return { mostrarPai: c.mostrarPai ?? true, mostrarProgresso: c.mostrarProgresso ?? true };
+}
+
+export async function definirConfigBoard(user: SessaoUsuario, boardId: string, patch: ConfigBoard) {
+  const { board, papel } = await obterBoard(user, boardId);
+  exigir(papel, "board:editar");
+  await db.board.update({ where: { id: boardId }, data: { configuracoes: { ...lerConfig(board), ...patch } } });
+}
