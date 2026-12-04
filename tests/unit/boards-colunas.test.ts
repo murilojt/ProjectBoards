@@ -7,11 +7,11 @@ import { NaoEncontradoError, ValidacaoError } from "@/server/services/errors";
 import type { SessaoUsuario } from "@/server/auth/config";
 
 const mk = (id: string, papel: SessaoUsuario["papel"]): SessaoUsuario => ({ id, nome: id, email: `${id}@t.com`, papel, avatarCor: "#000000" });
-const admin = mk("t_admin", "ADMIN"), membro = mk("t_membro", "MEMBRO"), leitor = mk("t_leitor", "LEITOR"), outro = mk("t_outro", "MEMBRO");
+const admin = mk("zt-admin", "ADMIN"), membro = mk("zt-membro", "MEMBRO"), leitor = mk("zt-leitor", "LEITOR"), outro = mk("zt-outro", "MEMBRO");
 
 async function limpar() {
   await db.board.deleteMany({ where: { prefixo: { startsWith: "TST" } } });
-  await db.user.deleteMany({ where: { id: { startsWith: "t_" } } });
+  await db.user.deleteMany({ where: { id: { startsWith: "zt-" } } });
 }
 
 beforeAll(async () => {

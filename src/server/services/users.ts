@@ -27,3 +27,8 @@ export async function alterarPapel(user: SessaoUsuario, userId: string, papel: "
   if (userId === user.id && papel !== "ADMIN") throw new ValidacaoError("Você não pode remover o próprio acesso de administrador.");
   return db.user.update({ where: { id: userId }, data: { papel } });
 }
+
+/** Pessoas ativas (para escolher responsáveis). Qualquer usuário logado pode listar. */
+export async function listarPessoas() {
+  return db.user.findMany({ where: { ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, avatarCor: true } });
+}
