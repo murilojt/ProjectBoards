@@ -9,6 +9,8 @@ const CAMPOS_PADRAO = [
   { chave: "status", nome: "Status", tipoDado: "LISTA" as const, config: {}, tipos: TIPOS },
   { chave: "responsavel", nome: "Responsável", tipoDado: "USUARIO" as const, config: {}, tipos: TIPOS },
   { chave: "prioridade", nome: "Prioridade", tipoDado: "LISTA" as const, config: { opcoes: ["Alta", "Média", "Baixa"], visivelNoCardPadrao: true }, tipos: TIPOS },
+  { chave: "data_inicio", nome: "Data de início", tipoDado: "DATA" as const, config: {}, tipos: ["EPIC", "FEATURE", "USER_STORY", "TASK"] as TipoCard[] },
+  { chave: "data_entrega", nome: "Data de entrega", tipoDado: "DATA" as const, config: {}, tipos: ["EPIC", "FEATURE", "USER_STORY", "TASK"] as TipoCard[] },
   { chave: "story_points", nome: "Story points", tipoDado: "NUMERO" as const, config: { visivelNoCardPadrao: true }, tipos: ["USER_STORY", "TASK", "BUG"] as TipoCard[] },
 ];
 

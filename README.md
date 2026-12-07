@@ -83,7 +83,7 @@ As regras são validadas nos serviços (backend), não só escondidas na interfa
 
 ## Pendências / próximos passos
 
-- Linha do tempo (visão) e raias (swimlanes) ainda não implementadas.
+- Raias (swimlanes) e dependências entre tasks no Gantt (setas) ainda não implementadas.
 - Abas "Regras e automações" e "Permissões" do board: "em breve".
 - Descrição do card usa texto simples (editor rico fica para uma próxima versão).
 - Empacotamento desktop (Tauri/Electron) não iniciado.
@@ -92,3 +92,12 @@ As regras são validadas nos serviços (backend), não só escondidas na interfa
 ## Demonstração em arquivo único (sem servidor)
 
 `docs/index.html` é uma versão autocontida (HTML + JavaScript puro, dados no `localStorage`) com o exemplo **Projetos SAP**. Basta abrir o arquivo no navegador, ou publicá-lo no GitHub Pages. Use o seletor **Perfil (demonstração)** na barra lateral para alternar entre Administrador, Membro e Leitor. Não substitui o sistema completo: não há login real nem anexos.
+
+## Visão Gantt
+
+Aba **Gantt** no board, em dois modos:
+
+- **Epics e Features**: Epic como barra-resumo e suas Features abaixo.
+- **Projeto (Feature)**: escolha uma Feature; User Stories são as entregas e as Tasks aparecem dentro delas.
+
+Datas vêm dos campos padrão **Data de início** e **Data de entrega** (criados pelo `npm run db:seed`; rode-o novamente em bancos existentes). Epic e Feature têm as datas **calculadas** a partir dos filhos. Arraste a barra de Story/Task para mover, ou a ponta para redimensionar; itens sem datas mostram "definir datas". Itens **em atraso** (Story/Task não concluídos com entrega anterior a hoje) ficam em vermelho listrado, com ⚠, linha rosada, "N dias de atraso" e contagem nos itens pai. Zoom Semana/Mês/Trimestre, botão Hoje e Expandir/Recolher tudo. A demo (`docs/index.html`) tem a mesma visão.

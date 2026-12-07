@@ -10,7 +10,7 @@ export async function obterPreferencia(user: SessaoUsuario, boardId: string) {
 
 export async function salvarPreferencia(
   user: SessaoUsuario, boardId: string,
-  patch: { nivelSelecionado?: "EPIC" | "FEATURE" | "USER_STORY"; visao?: "board" | "lista" | "linha"; filhosExpandidos?: boolean },
+  patch: { nivelSelecionado?: "EPIC" | "FEATURE" | "USER_STORY"; visao?: "board" | "lista" | "gantt"; filhosExpandidos?: boolean },
 ) {
   await obterBoard(user, boardId);
   await db.userBoardPreference.upsert({

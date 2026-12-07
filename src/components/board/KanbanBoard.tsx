@@ -10,6 +10,7 @@ import { NovoCardDialog, type DialogoInicial, type ItemLeve, type ColunaLeve } f
 import { Chip } from "./Chip";
 import { TipoChip, TipoIcon } from "./TipoIcon";
 import { Avatar } from "@/components/layout/Avatar";
+import { GanttView, type GanttProps } from "@/components/gantt/GanttView";
 import { CardDetail, type DetalheProps } from "@/components/card-detail/CardDetail";
 import { moverCardAction, concluirCardAction, salvarPreferenciaAction } from "@/server/actions-itens";
 import { TIPO_INFO } from "@/lib/tipos";
@@ -57,8 +58,8 @@ function ColunaView({ coluna, qtd, children }: { coluna: Coluna; qtd: number; ch
 export type KanbanProps = {
   boardId: string; boardNome: string; cards: CardData[]; colunas: Coluna[]; pessoas: Pessoa[];
   formularios: Record<TipoCard, SecaoDoForm[]>; itensLeves: ItemLeve[]; podeEditar: boolean;
-  prefs: { nivel: Nivel; visao: "board" | "lista" | "linha"; filhosExpandidos: boolean };
-  exibir: { mostrarPai: boolean; mostrarProgresso: boolean };
+  prefs: { nivel: Nivel; visao: "board" | "lista" | "gantt"; filhosExpandidos: boolean };
+  exibir: { mostrarPai: boolean; mostrarProgresso: boolean }; gantt: Pick<GanttProps, "nos" | "campoIniId" | "campoFimId">;
   camposLista: { id: string; nome: string; opcoes: string[] }[]; detalhe: DetalheProps | null;
 };
 
@@ -142,7 +143,7 @@ export function KanbanBoard(p: KanbanProps) {
         <h1 className="mr-auto text-2xl font-semibold">{p.boardNome}</h1>
         <NivelSelect valor={nivel} onChange={(n) => { setNivel(n); salvarPref({ nivelSelecionado: n }); }} />
         <div role="tablist" aria-label="Visão" className="flex rounded-lg bg-black/5 p-1 text-sm">
-          {([["board", "Board", Rows3], ["lista", "Lista", LayoutList], ["linha", "Linha do tempo", GanttChart]] as const).map(([v, nome, Icone]) => (
+          {([["board", "Board", Rows3], ["lista", "Lista", LayoutList], ["gantt", "Gantt", GanttChart]] as const).map(([v, nome, Icone]) => (
             <button key={v} role="tab" aria-selected={visao === v} type="button" onClick={() => { setVisao(v); salvarPref({ visao: v }); }}
               className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 ${visao === v ? "bg-white font-medium shadow-card" : "text-suave"}`}><Icone size={15} aria-hidden />{nome}</button>
           ))}
@@ -233,7 +234,7 @@ export function KanbanBoard(p: KanbanProps) {
           </table>
         </div>
       )}
-      {visao === "linha" && <div className="painel p-10 text-center text-suave">Linha do tempo — em breve.</div>}
+      {visao === "gantt" && <GanttView nos={p.gantt.nos} campoIniId={p.gantt.campoIniId} campoFimId={p.gantt.campoFimId} podeEditar={p.podeEditar} onAbrir={abrirCard} />}
 
       {dialogo && <NovoCardDialog boardId={p.boardId} inicial={dialogo} formularios={p.formularios} pessoas={p.pessoas}
         colunas={p.colunas} itens={p.itensLeves} onFechar={() => setDialogo(null)} />}

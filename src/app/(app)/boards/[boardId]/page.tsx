@@ -11,6 +11,8 @@ import { montarCard, calcularFormula, type CardData } from "@/lib/cardData";
 import { haTempo, dataCurta, tamanhoLegivel } from "@/lib/dataFmt";
 import { contarFilhos } from "@/server/domain/progress";
 import { TIPOS } from "@/lib/tipos";
+import { db } from "@/server/db";
+import type { NoGantt } from "@/lib/gantt";
 import { KanbanBoard } from "@/components/board/KanbanBoard";
 import type { DetalheProps } from "@/components/card-detail/CardDetail";
 import type { SecaoDoForm } from "@/server/services/fields";
@@ -34,6 +36,17 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
     .filter((c) => c.tipoDado === "LISTA" && c.chaveSistema !== "status" && c.visivelNoFormulario)
     .filter((c, i, a) => a.findIndex((x) => x.id === c.id) === i)
     .map((c) => ({ id: c.id, nome: c.nome, opcoes: c.config.opcoes ?? [] }));
+
+  // Gantt: datas vêm dos campos padrão "Data de início" e "Data de entrega"
+  const camposData = await db.fieldDefinition.findMany({ where: { chaveSistema: { in: ["data_inicio", "data_entrega"] }, deletedAt: null }, select: { id: true, chaveSistema: true } });
+  const campoIniId = camposData.find((c) => c.chaveSistema === "data_inicio")?.id ?? "";
+  const campoFimId = camposData.find((c) => c.chaveSistema === "data_entrega")?.id ?? "";
+  const dataDe = (i: (typeof itens)[number], fid: string) => { const v = i.values.find((x) => x.fieldId === fid)?.valor; return typeof v === "string" ? v : null; };
+  const nosGantt: NoGantt[] = itens.map((i) => ({
+    id: i.id, codigo: `${board.prefixo}-${i.numero}`, tipo: i.tipo, titulo: i.titulo, parentId: i.parentId,
+    resp: i.assignees[0] ? { nome: i.assignees[0].user.nome, cor: i.assignees[0].user.avatarCor } : null,
+    categoria: i.column.categoriaStatus, inicio: dataDe(i, campoIniId), entrega: dataDe(i, campoFimId),
+  }));
 
   let detalhe: DetalheProps | null = null;
   if (card) {
@@ -72,8 +85,8 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
       itensLeves={itens.map((i) => ({ id: i.id, codigo: `${board.prefixo}-${i.numero}`, tipo: i.tipo, titulo: i.titulo }))}
       podeEditar={pode(papel, "card:editar")}
       prefs={{ nivel: (["EPIC", "FEATURE", "USER_STORY"].includes(pref.nivelSelecionado) ? pref.nivelSelecionado : "USER_STORY") as "EPIC" | "FEATURE" | "USER_STORY",
-        visao: pref.visao as "board" | "lista" | "linha", filhosExpandidos: pref.filhosExpandidos }}
-      exibir={lerConfig(board)} camposLista={camposLista} detalhe={detalhe}
+        visao: (pref.visao === "linha" ? "gantt" : pref.visao) as "board" | "lista" | "gantt", filhosExpandidos: pref.filhosExpandidos }}
+      gantt={{ nos: nosGantt, campoIniId, campoFimId }} exibir={lerConfig(board)} camposLista={camposLista} detalhe={detalhe}
     />
   );
 }

@@ -10,7 +10,8 @@ const DIA = 86400000;
 export const paraMs = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 export const diffDias = (a: string, b: string) => Math.round((paraMs(b) - paraMs(a)) / DIA);
 export const addDias = (iso: string, n: number) => new Date(paraMs(iso) + n * DIA).toISOString().slice(0, 10);
-export const hojeISO = () => new Date().toISOString().slice(0, 10);
+/** Data de hoje no fuso local (AAAA-MM-DD). */
+export const hojeISO = () => new Date().toLocaleDateString("sv-SE");
 
 function proprio(n: NoGantt): Span | null {
   if (!n.inicio && !n.entrega) return null;
