@@ -93,6 +93,24 @@ details.conf .pop{right:0;top:34px;font-size:13px;padding:14px}
 .bk.over{background:#ccfbf1}
 .fl2{display:flex;flex-wrap:wrap;gap:6px}.fl2 label{background:#F3F4F6;border-radius:6px;padding:3px 8px;font-size:12px;display:flex;gap:5px;align-items:center}
 .faixa{background:#FEF3C7;color:#92400E;padding:6px 28px;font-size:12px}
+
+.gwrap{background:#fff;border:1px solid var(--borda);border-radius:12px;overflow:auto;height:calc(100vh - 300px);min-height:300px;position:relative}
+.gin{position:relative}.ghead{display:flex;position:sticky;top:0;z-index:6;height:52px}
+.gl{width:430px;flex-shrink:0;position:sticky;left:0;z-index:4;background:#fff;border-right:1px solid var(--borda);display:flex;align-items:center;gap:8px;padding:0 12px;white-space:nowrap}
+.ghead .gl{background:#FAFAF8;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--suave);border-bottom:1px solid var(--borda)}
+.gtime{position:relative;background:#FAFAF8;border-bottom:1px solid var(--borda)}.gtime div{position:absolute;top:0;bottom:0;border-left:1px solid var(--borda);padding:5px 8px;font-size:12px;color:var(--suave)}.gtime b{color:var(--texto);font-size:13px;text-transform:capitalize}
+.grow{display:flex;height:42px;border-bottom:1px solid #F0F0EC}.grow.atr .gl{background:#FEF2F2}.grow.atr .gt{background-color:#FEF2F2}
+.gt{position:relative;flex-shrink:0;background-image:linear-gradient(to right,#F0F0EC 1px,transparent 1px)}
+.gbar{position:absolute;top:10px;height:22px;border-radius:6px;display:flex;align-items:center;padding:0 8px;color:#fff;font-size:11px;font-weight:700;overflow:hidden;white-space:nowrap;touch-action:none}
+.gbar i{position:absolute;left:0;top:0;bottom:0;background:rgba(0,0,0,.3);pointer-events:none}.gbar span{position:relative;pointer-events:none}
+.gbar.mv{cursor:grab}.gbar .rz{position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize}.gbar .rz.l{left:0}.gbar .rz.r{right:0}
+.gbar.late{background:repeating-linear-gradient(45deg,#DC2626 0 7px,#991B1B 7px 14px)!important;box-shadow:0 0 0 2px #fff,0 0 0 4px #DC2626}
+.gsum{position:absolute;top:16px;height:10px;border-radius:2px}.gsum:before,.gsum:after{content:"";position:absolute;top:8px;border:5px solid transparent}.gsum:before{left:0;border-left-color:inherit}.gsum:after{right:0;border-right-color:inherit}
+.glab{position:absolute;top:12px;font-size:11px;color:var(--suave);white-space:nowrap}.glab.r{color:#B91C1C;font-weight:700;background:#FEE2E2;border-radius:5px;padding:1px 6px}
+.gtoday{position:absolute;top:0;bottom:0;border-left:2px solid #DC2626;z-index:3;pointer-events:none}.gtoday em{position:absolute;top:34px;left:4px;background:#DC2626;color:#fff;font-size:10px;font-style:normal;padding:1px 6px;border-radius:5px}
+.seg{display:flex;border:1px solid var(--borda);border-radius:8px;overflow:hidden;background:#fff}.seg button{border:0;border-right:1px solid var(--borda);background:#fff;padding:6px 12px}.seg button:last-child{border:0}.seg button.on{background:#CCFBF1;color:#115E59;font-weight:600}
+.atrchip{background:#DC2626;color:#fff;border-radius:99px;padding:3px 10px;font-weight:700;font-size:12px}
+.badge{background:#DC2626;color:#fff;border-radius:6px;padding:0 6px;font-size:11px;font-weight:700}
 @media print{aside.lat{display:none}}
 </style>
 </head>
@@ -111,6 +129,7 @@ const CATS={PENDENTE:'Pendente',EM_PROGRESSO:'Em progresso',CONCLUIDO:'Concluíd
 const PAPEIS={ADMIN:'Administrador',MEMBRO:'Membro',LEITOR:'Leitor'};
 const CHAVE='quadros-demo-sap-v1';
 const hoje=()=>new Date().toISOString().slice(0,10);
+const ISO=d=>d.toISOString().slice(0,10);const msI=iso=>Date.parse(iso+'T00:00:00Z');const diffI=(a,b)=>Math.round((msI(b)-msI(a))/864e5);const addIso=(iso,n)=>ISO(new Date(msI(iso)+n*864e5));
 const addDias=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
 const uid=()=>Math.random().toString(36).slice(2,10);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -151,7 +170,8 @@ function seed(){
     {id:'f_prio',nome:'Prioridade',tipo:'LISTA',opcoes:['Alta','Média','Baixa'],sistema:true,card:true,tipos:Object.fromEntries(TIPOS.map(t=>[t,{ativo:true,obrig:false}]))},
     {id:'f_pts',nome:'Story points',tipo:'NUMERO',sistema:true,card:true,tipos:{USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false},BUG:{ativo:true,obrig:false}}},
     {id:'f_mod',nome:'Módulo SAP',tipo:'LISTA',opcoes:['FI','CO','MM','SD','PP','HCM','BASIS'],card:true,tipos:{FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},BUG:{ativo:true,obrig:false}}},
-    {id:'f_ent',nome:'Data de entrega',tipo:'DATA',card:false,tipos:{EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false}}},
+    {id:'f_ini',nome:'Data de início',tipo:'DATA',sistema:true,card:false,tipos:{EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false}}},
+    {id:'f_ent',nome:'Data de entrega',tipo:'DATA',sistema:true,card:false,tipos:{EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false}}},
     {id:'f_amb',nome:'Ambiente',tipo:'LISTA',opcoes:['DEV','QAS','PRD'],card:true,tipos:{BUG:{ativo:true,obrig:true}}},
     {id:'f_prz',nome:'Prazo estourado',tipo:'FORMULA',expr:'[Data de entrega] < HOJE() E [Status] != "Concluído"',card:true,tipos:{FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false}}},
   ];
@@ -210,7 +230,12 @@ function seed(){
   add(sus,'TASK','Revisar determinação de CFOP',4,{r:['u4'],pts:2},h1);add(sus,'BUG','Imposto zerado em nota de serviço',1,{r:['u4'],prio:'Alta',mod:'FI',amb:'PRD'},h1);
   const h2=add(sus,'USER_STORY','Conciliação bancária automática',0,{r:['u2'],prio:'Média',pts:8,mod:'FI',ent:addDias(18)},g2);
   add(sus,'TASK','Importar extrato CNAB',0,{r:['u2'],pts:3},h2);
-  return {users,boards,items,campos,ui:{papel:'ADMIN',boardId:sap.id,nivel:'USER_STORY',visao:'board',expand:true}};
+  // Datas: início das Stories e distribuição das Tasks dentro da janela da Story
+  items.filter(i=>i.tipo==='USER_STORY'&&i.campos.f_ent).forEach(st=>{
+    const dur=(st.campos.f_pts||3)+5;st.campos.f_ini=addIso(st.campos.f_ent,-dur);
+    const ts=items.filter(t=>t.parent===st.id&&t.tipo==='TASK');
+    ts.forEach((t,k)=>{const a=Math.floor(k*dur/ts.length),b=Math.max(a,Math.floor((k+1)*dur/ts.length)-1);t.campos.f_ini=addIso(st.campos.f_ent,-dur+a);t.campos.f_ent=addIso(st.campos.f_ent,-dur+b)})});
+  return {users,boards,items,campos,ui:{papel:'ADMIN',boardId:sap.id,nivel:'USER_STORY',visao:'board',expand:true,g:{modo:'epics',proj:null,zoom:'mes'}}};
 }
 
 /* ===== Estado ===== */
@@ -329,13 +354,14 @@ function boardPage(){
     return`<section class="col" aria-label="${esc(c.nome)}" data-col="${c.id}"><h2><span class="dot" style="background:${c.cor}"></span>${esc(c.nome)} <small>${l.length}</small>${c.wip?`<span class="wip ${x?'x':''}">WIP ${l.length} / ${c.wip}</span>`:''}</h2><div class="cards">${l.map(i=>cardHTML(i,b)).join('')||'<p style="text-align:center;color:var(--suave);font-size:12px">Sem cards</p>'}</div></section>`}).join('')}</div>`}
   else if(v==='lista'){const l=S.items.filter(i=>i.boardId===b.id&&(!U.filtro.q||(i.titulo+codigo(i)).toLowerCase().includes(U.filtro.q.toLowerCase()))&&(!U.filtro.resp||i.resp.includes(U.filtro.resp))&&(!U.filtro.prio||i.campos.f_prio===U.filtro.prio));
     corpo=`<div class="painel" style="overflow:auto"><table><caption style="position:absolute;left:-9999px">Lista de cards</caption><thead><tr><th>ID</th><th>Tipo</th><th>Título</th><th>Pai</th><th>Status</th><th>Responsável</th><th>Campos</th></tr></thead><tbody>${l.map(i=>`<tr><td style="color:var(--suave)">${codigo(i)}</td><td>${tchip(i.tipo)}</td><td><button class="lk" style="font-weight:600;text-decoration:none" data-a="abrir" data-id="${i.id}">${esc(i.titulo)}</button></td><td style="color:var(--suave)">${esc(i.parent?item(i.parent)?.titulo:'—')}</td><td>${esc(col(b,i.col)?.nome)}</td><td>${avs(i.resp)}</td><td><div class="linha" style="gap:5px">${chipsDe(i,b)}</div></td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--suave)">Nenhum card encontrado.</td></tr>'}</tbody></table></div>`}
+  else if(v==='gantt')corpo=gantt(b);
   else corpo=backlog(b);
   return`${v!=='backlog'?`<div class="linha" style="margin-bottom:14px"><h1>${esc(b.nome)}</h1><span class="sp"></span>
    <div class="rel"><button class="btn" data-a="nivel" aria-haspopup="listbox" aria-expanded="${U.nivelOpen}" aria-label="Nível do board">${ic(n,20)} ${INFO[n].p} ▾</button>${U.nivelOpen?`<div class="pop" role="listbox"><div class="mini" style="padding:6px 10px;text-transform:uppercase;letter-spacing:.06em">Nível do board</div>${NIVEIS.map(([t,d])=>`<button role="option" aria-selected="${t===n}" class="${t===n?'on':''}" data-a="setnivel" data-id="${t}">${ic(t,28)}<span><b>${INFO[t].p}</b><br><small style="color:var(--suave)">${d}</small></span>${t===n?'<span style="margin-left:auto;color:var(--marca)">✓</span>':''}</button>`).join('')}<div class="mini" style="padding:8px 10px;border-top:1px solid var(--borda)">${ic('TASK')} ${ic('BUG')} Tasks e Bugs aparecem como filhos do card</div></div>`:''}</div>
-   <div class="tabs" role="tablist" aria-label="Visão"><button role="tab" aria-selected="${v==='board'}" class="${v==='board'?'on':''}" data-a="visao" data-id="board">Board</button><button role="tab" aria-selected="${v==='lista'}" class="${v==='lista'?'on':''}" data-a="visao" data-id="lista">Lista</button><button role="tab" disabled title="Em breve">Linha do tempo</button></div>
+   <div class="tabs" role="tablist" aria-label="Visão"><button role="tab" aria-selected="${v==='board'}" class="${v==='board'?'on':''}" data-a="visao" data-id="board">Board</button><button role="tab" aria-selected="${v==='lista'}" class="${v==='lista'?'on':''}" data-a="visao" data-id="lista">Lista</button><button role="tab" aria-selected="${v==='gantt'}" class="${v==='gantt'?'on':''}" data-a="visao" data-id="gantt">Gantt</button></div>
    <button class="btn" data-a="visao" data-id="backlog">Ver como backlog</button><button class="btn" data-a="config">⚙ Personalizar</button>
    <button class="btn p" data-a="novo" ${pode('edit')?'':'disabled'}>＋ Novo ${rot}</button></div>
-  <div class="linha" style="margin-bottom:16px"><input class="c" id="fq" data-in="fq" placeholder="Buscar neste board…" aria-label="Buscar neste board" value="${esc(U.filtro.q)}">
+  ${v==='gantt'?ganttBar(b):''}<div class="linha" style="margin-bottom:16px;${v==='gantt'?'display:none':''}"><input class="c" id="fq" data-in="fq" placeholder="Buscar neste board…" aria-label="Buscar neste board" value="${esc(U.filtro.q)}">
    <select class="c" data-in="fresp" aria-label="Responsável"><option value="">Responsável: todos</option>${S.users.map(u=>`<option value="${u.id}" ${U.filtro.resp===u.id?'selected':''}>${esc(u.nome)}</option>`).join('')}</select>
    <select class="c" data-in="fprio" aria-label="Prioridade"><option value="">Prioridade: todas</option>${prios.map(p=>`<option ${U.filtro.prio===p?'selected':''}>${p}</option>`).join('')}</select>
    <select class="c" data-in="fexp" aria-label="Mostrar filhos"><option value="1" ${S.ui.expand?'selected':''}>Mostrar filhos: expandidos</option><option value="0" ${S.ui.expand?'':'selected'}>Mostrar filhos: recolhidos</option></select>
@@ -466,13 +492,81 @@ function dlgConfig(){
 }
 function dlgBoard(){return`<div class="ov" data-a="cdlg"><form class="md sm" data-form="nboard" data-stop role="dialog" aria-modal="true" aria-label="Novo board" style="padding:22px"><h2 style="margin-top:0">Novo board</h2>${U.dialog.erro?`<div class="err" role="alert">${esc(U.dialog.erro)}</div>`:''}<label class="r" for="nb-n">Nome</label><input class="c" style="width:100%" id="nb-n" required><label class="r" for="nb-p">Prefixo dos IDs (2 a 6 letras)</label><input class="c" id="nb-p" maxlength="6" required><div class="linha" style="justify-content:flex-end;margin-top:18px"><button type="button" class="btn" data-a="cdlg">Cancelar</button><button class="btn p">Criar board</button></div></form></div>`}
 
+
+/* ===== Gantt ===== */
+const gcfg=()=>(S.ui.g??={modo:'epics',proj:null,zoom:'mes'});
+const GPX={semana:26,mes:8,trimestre:3};
+function proprio(it){const a=it.campos.f_ini,z=it.campos.f_ent;if(!a&&!z)return null;const i=a||z,f=z||a;return i<=f?{ini:i,fim:f,der:false}:{ini:f,fim:i,der:false}}
+function juntar(l){return l.length?{ini:l.reduce((m,x)=>x.ini<m?x.ini:m,l[0].ini),fim:l.reduce((m,x)=>x.fim>m?x.fim:m,l[0].fim),der:true}:null}
+function spanDe(it){const fs=()=>filhosDe(it.id).filter(f=>f.tipo!=='BUG').map(spanDe).filter(Boolean);
+  if(it.tipo==='EPIC'||it.tipo==='FEATURE')return juntar(fs())||proprio(it);
+  if(it.tipo==='USER_STORY')return proprio(it)||juntar(fs());return proprio(it)}
+function diasAtraso(it){const sp=spanDe(it);if(!sp||cat(it)==='CONCLUIDO'||(it.tipo!=='TASK'&&it.tipo!=='USER_STORY'))return 0;const h=hoje();return sp.fim<h?diffI(sp.fim,h):0}
+function contaAtrasos(it){const fs=filhosDe(it.id).filter(f=>f.tipo!=='BUG');const dos=fs.reduce((t,f)=>t+contaAtrasos(f),0);const p=diasAtraso(it)>0?1:0;return it.tipo==='USER_STORY'&&dos>0?dos:p+dos}
+function pctG(it){const f=filhosDe(it.id).filter(x=>x.tipo!=='BUG'||it.tipo==='USER_STORY');if(!f.length)return cat(it)==='CONCLUIDO'?100:0;return Math.round(f.filter(x=>cat(x)==='CONCLUIDO').length/f.length*100)}
+const COR={EPIC:'#C2410C',FEATURE:'#7C3AED',USER_STORY:'#2563EB',TASK:'#B7791F'};
+function ganttRows(b){
+  const g=gcfg(),F=U.gFech||(U.gFech=new Set()),rows=[];
+  const add=(it,n)=>{const fs=g.modo==='epics'?(it.tipo==='EPIC'?filhosDe(it.id).filter(x=>x.tipo==='FEATURE'):[]):(it.tipo==='FEATURE'?filhosDe(it.id).filter(x=>x.tipo==='USER_STORY'):it.tipo==='USER_STORY'?filhosDe(it.id).filter(x=>x.tipo==='TASK'):[]);
+    rows.push({it,n,tem:fs.length>0});if(!F.has(it.id))fs.sort((a,z)=>a.num-z.num).forEach(f=>add(f,n+1))};
+  if(g.modo==='epics')S.items.filter(i=>i.boardId===b.id&&i.tipo==='EPIC').sort((a,z)=>a.num-z.num).forEach(e=>add(e,0));
+  else{const f=item(g.proj)&&item(g.proj).tipo==='FEATURE'?item(g.proj):S.items.find(i=>i.boardId===b.id&&i.tipo==='FEATURE');if(f)add(f,0)}
+  return rows;
+}
+function ganttBar(b){
+  const g=gcfg(),feats=S.items.filter(i=>i.boardId===b.id&&i.tipo==='FEATURE'),sel=(item(g.proj)||feats[0])?.id;
+  const todosAtr=S.items.filter(i=>i.boardId===b.id&&i.tipo==='EPIC').reduce((t,e)=>t+contaAtrasos(e),0);
+  return`<div class="linha" style="margin-bottom:14px"><div class="seg" role="group" aria-label="Tipo de Gantt"><button class="${g.modo==='epics'?'on':''}" data-a="gmodo" data-id="epics">Epics e Features</button><button class="${g.modo==='projeto'?'on':''}" data-a="gmodo" data-id="projeto">Projeto (Feature)</button></div>
+   ${g.modo==='projeto'?`<label class="linha" style="gap:6px">Projeto: <select class="c" data-in="gproj" aria-label="Projeto">${feats.map(f=>`<option value="${f.id}" ${f.id===sel?'selected':''}>${codigo(f)} · ${esc(f.titulo)}</option>`).join('')}</select></label>`:''}
+   ${todosAtr?`<span class="atrchip" role="status">⚠ ${todosAtr} ${todosAtr===1?'item em atraso':'itens em atraso'}</span>`:''}
+   <span class="sp"></span><div class="seg" role="group" aria-label="Zoom">${[['semana','Semana'],['mes','Mês'],['trimestre','Trimestre']].map(([k,n])=>`<button class="${g.zoom===k?'on':''}" data-a="gzoom" data-id="${k}">${n}</button>`).join('')}</div>
+   <button class="btn" data-a="ghoje">Hoje</button><button class="btn" data-a="gexp">Expandir tudo</button><button class="btn" data-a="gcol">Recolher tudo</button></div>`;
+}
+function gantt(b){
+  const g=gcfg(),rows=ganttRows(b),px=GPX[g.zoom];U.gpx=px;
+  const spans=rows.map(r=>spanDe(r.it)),ds=spans.filter(Boolean),h=hoje();
+  let min=ds.length?ds.reduce((m,x)=>x.ini<m?x.ini:m,ds[0].ini):h,max=ds.length?ds.reduce((m,x)=>x.fim>m?x.fim:m,ds[0].fim):h;
+  if(h<min)min=h;if(h>max)max=h;
+  let A=addIso(min,-7);const dow=new Date(msI(A)).getUTCDay();A=addIso(A,-((dow+6)%7));const B0=addIso(max,21),dias=Math.max(diffI(A,B0),Math.ceil(900/px)),B=addIso(A,dias),W=dias*px;U.gA=A;
+  const X=iso=>diffI(A,iso)*px;
+  const meses=[];for(let m=new Date(msI(A));m<msI(B);){const ini=ISO(m);const nx=new Date(Date.UTC(m.getUTCFullYear(),m.getUTCMonth()+1,1));const f=Math.min(+nx,msI(B));meses.push([Math.max(msI(ini),msI(A)),f]);m=nx}
+  const head=meses.map(([a,f])=>{const d0=new Date(a),l=(a-msI(A))/864e5*px,w=(f-a)/864e5*px;
+    const sem=g.zoom==='trimestre'?'':Array.from({length:Math.ceil((f-a)/864e5/7)+1},(_,k)=>{const t=msI(A)+Math.floor(((a-msI(A))/864e5+6)/7)*7*864e5+k*7*864e5;return t>=a&&t<f?`<span style="position:absolute;top:30px;left:${(t-a)/864e5*px}px;font-size:10px">${new Date(t).getUTCDate()}</span>`:''}).join('');
+    return`<div style="left:${l}px;width:${w}px"><b>${(t=>t[0].toUpperCase()+t.slice(1))(d0.toLocaleDateString('pt-BR',{month:'long',timeZone:'UTC'}))} ${d0.getUTCFullYear()}</b>${sem}</div>`}).join('');
+  const lin=rows.map((r,i)=>{const it=r.it,sp=spans[i],cor=COR[it.tipo],pc=pctG(it),atr=diasAtraso(it),nAtr=contaAtrasos(it),sum=it.tipo==='EPIC'||(it.tipo==='FEATURE'&&g.modo==='epics')||(it.tipo==='FEATURE'&&r.n===0);
+    const neg=it.tipo==='EPIC'||it.tipo==='FEATURE';
+    const L=`<div class="gl" style="padding-left:${12+r.n*22}px">${r.tem?`<button class="btn s" style="border:0;background:none;padding:0 4px" data-a="gtog" data-id="${it.id}" aria-expanded="${!U.gFech.has(it.id)}" aria-label="${U.gFech.has(it.id)?'Expandir':'Recolher'} ${esc(it.titulo)}">${U.gFech.has(it.id)?'▸':'▾'}</button>`:'<span style="width:22px"></span>'}${atr?'<span title="Em atraso" aria-label="Em atraso" style="color:#DC2626;font-weight:700">⚠</span>':''}${ic(it.tipo,18)}<span style="color:var(--suave);font-size:12px">${codigo(it)}</span><button class="lk" style="text-decoration:none;${neg?'font-weight:700':''}${atr?';color:#991B1B;font-weight:700':''}" data-a="abrir" data-id="${it.id}" title="${esc(it.titulo)}">${esc(it.titulo)}</button>${!atr&&nAtr?`<span class="badge" title="${nAtr} em atraso">⚠ ${nAtr}</span>`:''}${it.resp[0]?av(it.resp[0],22):''}<span style="width:34px;text-align:right;font-size:12px;color:var(--suave)">${pc}%</span></div>`;
+    let T='';
+    if(!sp)T=`<button class="btn s" style="position:absolute;left:${X(hoje())+8}px;top:8px" data-a="gdef" data-id="${it.id}" ${pode('edit')?'':'disabled'}>definir datas</button>`;
+    else{const x=X(sp.ini),w=Math.max((diffI(sp.ini,sp.fim)+1)*px,8),dt=`${fmtData(sp.ini).slice(0,5)} → ${fmtData(sp.fim).slice(0,5)}`;
+      const lab=atr?`<span class="glab r" style="left:${x+w+8}px">⚠ ${atr} ${atr===1?'dia':'dias'} de atraso · ${dt}</span>`:`<span class="glab" style="left:${x+w+8}px">${dt}</span>`;
+      if(sum)T=`<div class="gsum" style="left:${x}px;width:${w}px;background:${cor};color:${cor}"></div>${lab}${nAtr?`<span class="glab r" style="left:${x+w+8+100}px;display:none"></span>`:''}`;
+      else{const own=!sp.der&&pode('edit');T=`<div class="gbar ${atr?'late':''} ${own?'mv':''}" data-g="${it.id}" style="left:${x}px;width:${w}px;background:${cor}" role="img" aria-label="${esc(it.titulo)}: ${dt}${atr?', '+atr+' dias de atraso':''}"><i style="width:${pc}%"></i><span>${pc}%</span>${own?'<b class="rz l" data-edge="l"></b><b class="rz r" data-edge="r"></b>':''}</div>${lab}`}}
+    return`<div class="grow ${atr?'atr':''}">${L}<div class="gt" style="width:${W}px;background-size:${px*7}px 100%">${T}</div></div>`}).join('');
+  const nome=g.modo==='epics'?'Epic / Feature':'Projeto: '+(rows[0]?esc(rows[0].it.titulo):'');
+  return`<div class="gwrap" id="gw"><div class="gin" style="width:${430+W}px"><div class="ghead"><div class="gl">${nome}</div><div class="gtime" style="width:${W}px">${head}</div></div>${lin||'<p style="padding:30px;color:var(--suave)">Nenhum item para exibir.</p>'}
+   <div class="gtoday" style="left:${430+X(h)+px/2}px"><em>Hoje</em></div></div></div>
+   <div class="linha" style="margin-top:10px;gap:16px;font-size:12px;color:var(--suave)">${['EPIC','FEATURE','USER_STORY','TASK'].map(t=>`<span>${ic(t,12)} ${INFO[t].n}</span>`).join('')}<span><i style="display:inline-block;width:14px;height:10px;border-radius:3px;background:repeating-linear-gradient(45deg,#DC2626 0 4px,#991B1B 4px 8px)"></i> Em atraso</span><span>Epic e Feature: datas calculadas pelos filhos · arraste a barra de Story/Task para mudar as datas, ou a ponta para redimensionar</span></div>`;
+}
+/* Arrastar barras do Gantt */
+let gd=null;
+document.addEventListener('pointerdown',e=>{const bar=e.target.closest('.gbar.mv');if(!bar||!pode('edit'))return;const it=item(bar.dataset.g),sp=proprio(it);if(!sp)return;
+  gd={bar,it,sp,x:e.clientX,mode:e.target.dataset.edge||'m',l:parseFloat(bar.style.left),w:parseFloat(bar.style.width),dd:0};bar.setPointerCapture(e.pointerId);e.preventDefault()});
+document.addEventListener('pointermove',e=>{if(!gd)return;const px=U.gpx;gd.dd=Math.round((e.clientX-gd.x)/px);const{bar,mode,l,w,dd}=gd;
+  if(mode==='m')bar.style.left=(l+dd*px)+'px';else if(mode==='l'){const d=Math.min(dd,Math.round(w/px)-1);bar.style.left=(l+d*px)+'px';bar.style.width=(w-d*px)+'px';gd.dd=d}else{const d=Math.max(dd,-(Math.round(w/px)-1));bar.style.width=(w+d*px)+'px';gd.dd=d}});
+document.addEventListener('pointerup',()=>{if(!gd)return;const{it,sp,mode,dd}=gd;gd=null;if(!dd){render();return}
+  let ini=sp.ini,fim=sp.fim;if(mode==='m'){ini=addIso(ini,dd);fim=addIso(fim,dd)}else if(mode==='l')ini=addIso(ini,dd);else fim=addIso(fim,dd);
+  it.campos.f_ini=ini;it.campos.f_ent=fim;log(it,`alterou as datas no Gantt (${fmtData(ini)} → ${fmtData(fim)})`);toast('Datas atualizadas.');R()});
+
 /* ===== Render ===== */
 function render(){
+  {const w=document.getElementById('gw');if(w)U.gSc=[w.scrollLeft,w.scrollTop]}
   const cont=document.getElementById('conteudo');const sc=cont?[cont.scrollLeft,cont.scrollTop]:[0,0];
   const foco=document.activeElement?.id;
   const pagina=U.page==='campos'?camposPage():boardPage();
   document.getElementById('app').innerHTML=`${sidebar()}<main class="corpo">${topo()}<div id="conteudo">${pagina}</div></main>${U.card?detalhe():''}${U.dialog?({novo:dlgNovo,campo:dlgCampo,config:dlgConfig,board:dlgBoard})[U.dialog.t]():''}`;
   const n=document.getElementById('conteudo');n.scrollLeft=sc[0];n.scrollTop=sc[1];
+  const gw=document.getElementById('gw');if(gw){if(U.gFocus){gw.scrollLeft=Math.max(0,diffI(U.gA,hoje())*U.gpx-120);U.gFocus=false}else if(U.gSc){gw.scrollLeft=U.gSc[0];gw.scrollTop=U.gSc[1]}}
   if(foco&&!U.card&&!U.dialog){const f=document.getElementById(foco);if(f&&f.tagName==='INPUT'&&foco==='fq'){f.focus();f.setSelectionRange(f.value.length,f.value.length)}}
 }
 const R=()=>{salvar();render()};
@@ -490,7 +584,7 @@ document.addEventListener('click',e=>{
     case'reset':if(confirm('Restaurar os dados de exemplo "Projetos SAP"? As alterações atuais serão perdidas.')){S=seed();U.card=null;U.backAberto=null;R()}break;
     case'nivel':U.nivelOpen=!U.nivelOpen;render();break;
     case'setnivel':S.ui.nivel=id;U.nivelOpen=false;R();break;
-    case'visao':S.ui.visao=id;U.backAberto=null;R();break;
+    case'visao':S.ui.visao=id;U.backAberto=null;U.gFocus=true;R();break;
     case'tog':U.exp[id]=!(U.exp[id]??S.ui.expand);render();break;
     case'abrir':U.card=id;U.aba='com';U.confirm=false;U.erro='';render();break;
     case'fechar':U.card=null;U.confirm=false;render();break;
@@ -517,11 +611,19 @@ document.addEventListener('click',e=>{
     case'bkt':{const s=U.backAberto;s.has(id)?s.delete(id):s.add(id);render();break}
     case'bkall':U.backAberto=new Set(S.items.filter(i=>i.boardId===board().id&&filhosDe(i.id).length).map(i=>i.id));render();break;
     case'bknone':U.backAberto=new Set();render();break;
+    case'gmodo':gcfg().modo=id;U.gFech=new Set();U.gFocus=true;R();break;
+    case'gzoom':gcfg().zoom=id;U.gFocus=true;R();break;
+    case'ghoje':U.gFocus=true;render();break;
+    case'gtog':{const F=U.gFech||(U.gFech=new Set());F.has(id)?F.delete(id):F.add(id);render();break}
+    case'gexp':U.gFech=new Set();render();break;
+    case'gcol':U.gFech=new Set(ganttRows(board()).filter(r=>r.tem).map(r=>r.it.id));render();break;
+    case'gdef':{const it=item(id);it.campos.f_ini=hoje();it.campos.f_ent=addIso(hoje(),7);log(it,'definiu as datas no Gantt');R();break}
   }
 });
 document.addEventListener('change',e=>{
   const el=e.target.closest('[data-in]');if(!el)return;const k=el.dataset.in,id=el.dataset.id;
   if(k==='papel'){S.ui.papel=el.value;R();return}
+  if(k==='gproj'){gcfg().proj=el.value;U.gFech=new Set();U.gFocus=true;R();return}
   if(k==='fresp'){U.filtro.resp=el.value;render();return}
   if(k==='fprio'){U.filtro.prio=el.value;render();return}
   if(k==='fexp'){S.ui.expand=el.value==='1';U.exp={};R();return}
