@@ -170,3 +170,19 @@ test("exige Content-Type JSON em escritas (proteção CSRF) e bloqueia path trav
   const h = await fetch(base + "/entrar.html");
   assert.equal(h.headers.get("x-content-type-options"), "nosniff");
 });
+
+test("modo sem login: abre direto como administrador", async () => {
+  const db2 = abrirBanco(":memory:");
+  semear(db2, { email: "a@t.com", senha: "12345678" });
+  const s2 = criarServidor(db2, { semLogin: true });
+  await new Promise((r) => s2.listen(0, r));
+  const b2 = `http://localhost:${s2.address().port}`;
+  const r = await fetch(b2 + "/api/estado");
+  const j = await r.json();
+  assert.equal(r.status, 200);
+  assert.equal(j.estado.eu.papel, "ADMIN");
+  assert.equal(j.estado.eu.semLogin, true);
+  assert.equal((await fetch(b2 + "/", { redirect: "manual" })).status, 200);
+  assert.equal((await fetch(b2 + "/entrar.html", { redirect: "manual" })).status, 302);
+  s2.close();
+});

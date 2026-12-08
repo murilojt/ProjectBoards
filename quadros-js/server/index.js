@@ -17,7 +17,7 @@ function lerCookie(req, nome) {
   return null;
 }
 
-export function criarServidor(db, { producao = false } = {}) {
+export function criarServidor(db, { producao = false, semLogin = false } = {}) {
   const falhas = new Map(); // limite de tentativas de login por IP
   const cabecalhos = {
     "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY",
@@ -30,6 +30,7 @@ export function criarServidor(db, { producao = false } = {}) {
   };
 
   function usuarioDaSessao(req) {
+    if (semLogin) return db.prepare("SELECT * FROM usuarios WHERE papel='ADMIN' AND ativo=1 ORDER BY criado, rowid LIMIT 1").get() ?? null;
     const t = lerCookie(req, "sid");
     if (!t) return null;
     const r = db.prepare("SELECT u.* FROM sessoes s JOIN usuarios u ON u.id=s.usuario_id WHERE s.token=? AND s.expira>? AND u.ativo=1").get(sha(t), agora());
@@ -100,9 +101,14 @@ export function criarServidor(db, { producao = false } = {}) {
     throw new ErroRegra("Rota não encontrada.", 404);
   }
   // usuário recarregado do banco para refletir mudanças de perfil na mesma requisição
-  const estado = (id) => sv.estado(db, db.prepare("SELECT * FROM usuarios WHERE id=?").get(id));
+  const estado = (id) => {
+    const e = sv.estado(db, db.prepare("SELECT * FROM usuarios WHERE id=?").get(id));
+    e.eu.semLogin = semLogin;
+    return e;
+  };
 
   async function estatico(req, res, url) {
+    if (semLogin && url.pathname === "/entrar.html") { res.writeHead(302, { Location: "/" }); return res.end(); }
     let caminho = url.pathname === "/" ? "/index.html" : decodeURIComponent(url.pathname);
     if (caminho === "/index.html" && !usuarioDaSessao(req)) { res.writeHead(302, { Location: "/entrar.html" }); return res.end(); }
     const arq = normalize(join(PUBLICO, caminho));
@@ -135,5 +141,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   semear(db, { email: process.env.ADMIN_EMAIL ?? "admin@exemplo.com", senha: process.env.ADMIN_SENHA ?? "troque-esta-senha", nome: process.env.ADMIN_NOME ?? "Administrador" });
   db.prepare("DELETE FROM sessoes WHERE expira<?").run(agora());
   const porta = Number(process.env.PORT ?? 3000);
-  criarServidor(db, { producao: process.env.NODE_ENV === "production" }).listen(porta, () => console.log(`Quadros em http://localhost:${porta}  (banco: ${arquivo})`));
+  criarServidor(db, { producao: process.env.NODE_ENV === "production", semLogin: process.env.AUTENTICACAO !== "ligada" }).listen(porta, () => console.log(`Quadros em http://localhost:${porta}  (banco: ${arquivo})`));
 }

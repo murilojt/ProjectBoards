@@ -15,7 +15,7 @@ cd quadros-js
 npm start
 ```
 
-Abra http://localhost:3000. No primeiro start é criado o administrador (padrão `admin@exemplo.com` / `troque-esta-senha`) e os campos padrão do sistema (Prioridade, Story points, Data de início, Data de entrega). **Nenhum card de exemplo é criado.**
+Abra http://localhost:3000 — **sem tela de login**: tudo abre direto como administrador. (Para reativar o login e os perfis por usuário, inicie com `AUTENTICACAO=ligada npm start`.) No primeiro start é criado o administrador (padrão `admin@exemplo.com` / `troque-esta-senha`) e os campos padrão do sistema (Prioridade, Story points, Data de início, Data de entrega). **Nenhum card de exemplo é criado.**
 
 Variáveis de ambiente: `PORT` (3000), `DB_FILE` (`dados/quadros.db`), `ADMIN_EMAIL`, `ADMIN_SENHA`, `ADMIN_NOME` (usadas só na primeira execução), `NODE_ENV=production` (cookie `Secure`; use atrás de HTTPS).
 
@@ -23,7 +23,7 @@ Backup: copie o arquivo `dados/quadros.db` (com o servidor parado).
 
 ## O que tem
 
-- Login com senha (scrypt) e sessão por cookie HttpOnly; limite de tentativas de login.
+- Sem login por padrão; modo opcional `AUTENTICACAO=ligada` com senha (scrypt), sessão por cookie HttpOnly e limite de tentativas.
 - Perfis **Administrador / Membro / Leitor**, validados **no servidor** em toda operação.
 - Boards com colunas configuráveis (WIP e categoria de status), níveis Epic/Feature/User Story, cards com filhos expansíveis, backlog em árvore, lista, filtros e busca global.
 - Detalhe do card: comentários, histórico, campos, responsáveis, exclusão com escolha (excluir filhos ou desvinculá-los).

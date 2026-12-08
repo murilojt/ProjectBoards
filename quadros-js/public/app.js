@@ -145,7 +145,7 @@ function sidebar(){
   <h4>Administração</h4><button class="item ${U.page==='campos'?'ativo':''}" data-a="campos">☰ Campos personalizados</button>
   ${pode('admin')?`<button class="item ${U.page==='usuarios'?'ativo':''}" data-a="usuarios">👥 Usuários</button>`:''}</nav>
   <div class="rodape"><div style="color:#E5E7EB;font-weight:600">${esc(S.eu.nome)}</div><div style="margin-bottom:8px">${PAPEIS[S.eu.papel]}</div>
-  <button data-a="sair">Sair</button></div></aside>`;
+  ${S.eu.semLogin?'':'<button data-a="sair">Sair</button>'}</div></aside>`;
 }
 function topo(){
   const b=board();
