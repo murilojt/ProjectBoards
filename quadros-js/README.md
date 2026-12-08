@@ -26,6 +26,7 @@ Backup: copie o arquivo `dados/quadros.db` (com o servidor parado).
 - Sem login por padrão; modo opcional `AUTENTICACAO=ligada` com senha (scrypt), sessão por cookie HttpOnly e limite de tentativas.
 - Perfis **Administrador / Membro / Leitor**, validados **no servidor** em toda operação.
 - **Página inicial (Início)** com a seção "Meus cards": os cards em que a pessoa atual é responsável, em todos os boards, agrupados por status, com prazo e atraso em destaque. Usa o usuário da sessão (`eu`); hoje, sem login, é o administrador, e ao ligar o login (`AUTENTICACAO=ligada`) passa a mostrar os cards de cada pessoa automaticamente.
+- **Importação por planilha Excel** (menu "Importar cards"): baixe a planilha modelo (gerada com as colunas dos campos atuais, linhas de exemplo e aba "Instruções"), preencha — cada linha vira um card e cada coluna preenche um campo — e envie o `.xlsx`. A planilha é validada antes (tipo, hierarquia/pai, status, datas, listas, usuários, obrigatórios) e a importação é **tudo ou nada**: havendo erro, a tela mostra a linha e o problema e nada é criado. Em "Pai" use o código de um card existente (ex.: `SAP-1`) ou o título de um card/linha anterior. Datas aceitam `dd/mm/aaaa` ou data nativa do Excel; números aceitam vírgula decimal. Limites: 5 MB e 2000 linhas por envio. Leitura/escrita de `.xlsx` feita sem dependências (`server/xlsx.js`).
 - Boards com colunas configuráveis (WIP e categoria de status), níveis Epic/Feature/User Story, cards com filhos expansíveis, backlog em árvore, lista, filtros e busca global.
 - Detalhe do card: comentários, histórico, campos, responsáveis, exclusão com escolha (excluir filhos ou desvinculá-los).
 - Campos personalizados por tipo (matriz), obrigatórios, ocultar por board, exclusão lógica (somente admin), fórmulas.
@@ -35,7 +36,7 @@ Backup: copie o arquivo `dados/quadros.db` (com o servidor parado).
 ## Testes
 
 ```bash
-npm test                      # 7 testes de API (node:test), banco em memória
+npm test                      # testes de API e de importação (node:test), banco em memória
 ```
 
 Teste de navegador (opcional, precisa do pacote `playwright`): veja o cabeçalho de `tests/e2e-navegador.cjs`.
@@ -45,6 +46,8 @@ Teste de navegador (opcional, precisa do pacote `playwright`): veja o cabeçalho
 ```
 server/dominio.js   regras puras (hierarquia, permissões, validação de valores)
 server/servico.js   casos de uso com permissões, transações e histórico
+server/importar.js  planilha modelo e importação de cards a partir do Excel
+server/xlsx.js      leitura/escrita de .xlsx (ZIP + XML) sem dependências
 server/db.js        esquema SQLite, senhas (scrypt), seed idempotente
 server/index.js     servidor HTTP, sessão, rotas /api, arquivos estáticos, cabeçalhos de segurança
 public/             index.html, app.js, estilo.css, entrar.html/js

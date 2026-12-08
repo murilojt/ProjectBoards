@@ -6,6 +6,7 @@ import { dirname, extname, join, normalize, sep } from "node:path";
 import { abrirBanco, agora, confereSenha, semear } from "./db.js";
 import { ErroRegra } from "./dominio.js";
 import * as sv from "./servico.js";
+import { importar, modelo } from "./importar.js";
 
 const PUBLICO = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
 const TIPOS_MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".png": "image/png" };
@@ -41,6 +42,15 @@ export function criarServidor(db, { producao = false, semLogin = false } = {}) {
       let tam = 0; const partes = [];
       req.on("data", (c) => { tam += c.length; if (tam > 1_000_000) { falha(new ErroRegra("Requisição grande demais.", 413)); req.destroy(); } else partes.push(c); });
       req.on("end", () => { try { ok(partes.length ? JSON.parse(Buffer.concat(partes).toString("utf8")) : {}); } catch { falha(new ErroRegra("JSON inválido.")); } });
+      req.on("error", falha);
+    });
+  }
+
+  function lerBinario(req, max = 5_000_000) {
+    return new Promise((ok, falha) => {
+      let tam = 0; const partes = [];
+      req.on("data", (c) => { tam += c.length; if (tam > max) { falha(new ErroRegra("Arquivo grande demais (máximo 5 MB).", 413)); req.destroy(); } else partes.push(c); });
+      req.on("end", () => ok(Buffer.concat(partes)));
       req.on("error", falha);
     });
   }
@@ -86,6 +96,17 @@ export function criarServidor(db, { producao = false, semLogin = false } = {}) {
     if (req.method === "POST" && url.pathname === "/api/sair") {
       db.prepare("DELETE FROM sessoes WHERE token=?").run(sha(lerCookie(req, "sid")));
       return responder(res, 200, { ok: true }, { "Set-Cookie": "sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0" });
+    }
+    if (req.method === "GET" && url.pathname === "/api/modelo-importacao") {
+      const arquivo = modelo(db, u, url.searchParams.get("boardId") ?? "");
+      return responder(res, 200, arquivo, { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": 'attachment; filename="modelo-importacao-cards.xlsx"' });
+    }
+    if (req.method === "POST" && url.pathname === "/api/importar") {
+      // envio binário: o cabeçalho X-Requested-With impede envio por formulário de outro site (CSRF)
+      if (req.headers["x-requested-with"] !== "quadros") throw new ErroRegra("Requisição não permitida.", 403);
+      const simular = url.searchParams.get("simular") === "1";
+      const r = importar(db, u, url.searchParams.get("boardId") ?? "", await lerBinario(req), { simular });
+      return responder(res, 200, { ...r, ...(r.simulacao ? {} : { estado: estado(u.id) }) });
     }
     for (const [metodo, re, fn] of rotas) {
       const m = re.exec(url.pathname);

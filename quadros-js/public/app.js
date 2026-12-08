@@ -144,13 +144,14 @@ function sidebar(){
   <h4>Boards</h4>${S.boards.map(b=>`<button class="item ${U.page==='board'&&b.id===S.ui.boardId?'ativo':''}" data-a="board" data-id="${b.id}"><span class="dot" style="background:${b.cor}"></span>${esc(b.nome)}</button>`).join('')}
   ${pode('admin')?'<button class="item" style="color:#94a3b8" data-a="nboard">＋ Novo board</button>':''}
   <h4>Administração</h4><button class="item ${U.page==='campos'?'ativo':''}" data-a="campos">☰ Campos personalizados</button>
+  ${pode('edit')?`<button class="item ${U.page==='importar'?'ativo':''}" data-a="importar">⇪ Importar cards</button>`:''}
   ${pode('admin')?`<button class="item ${U.page==='usuarios'?'ativo':''}" data-a="usuarios">👥 Usuários</button>`:''}</nav>
   <div class="rodape"><div style="color:#E5E7EB;font-weight:600">${esc(S.eu.nome)}</div><div style="margin-bottom:8px">${PAPEIS[S.eu.papel]}</div>
   ${S.eu.semLogin?'':'<button data-a="sair">Sair</button>'}</div></aside>`;
 }
 function topo(){
   const b=board();
-  return`<header class="top"><div class="crumb">${U.page==='inicio'?'<b>Início</b>':U.page==='campos'?'<b>Campos personalizados</b>':U.page==='usuarios'?'<b>Usuários</b>':b?`Boards / <b>${esc(b.nome)}</b>`:'<b>Boards</b>'}</div>
+  return`<header class="top"><div class="crumb">${U.page==='inicio'?'<b>Início</b>':U.page==='campos'?'<b>Campos personalizados</b>':U.page==='importar'?'<b>Importar cards</b>':U.page==='usuarios'?'<b>Usuários</b>':b?`Boards / <b>${esc(b.nome)}</b>`:'<b>Boards</b>'}</div>
   <div class="busca"><input type="search" id="gq" data-in="busca" placeholder="Buscar cards, boards, campos..." aria-label="Busca global" autocomplete="off"><div id="sr" hidden></div></div></header>`;
 }
 function boardPage(){
@@ -221,6 +222,52 @@ function inicioPage(){
   <div class="linha" style="gap:12px;margin-bottom:20px">${kpi(abertos.length,'cards abertos')}${kpi(atrasados.length,'em atraso',atrasados.length?'#DC2626':'')}${kpi(meus.length-abertos.length,'concluídos')}</div>
   <h2 style="font-size:16px;margin:0 0 10px">Meus cards</h2>
   ${meus.length?grupos.filter(g=>g[2].length).map(([k,n,l])=>`<h3 style="font-size:13px;color:var(--suave);margin:16px 0 6px">${n} · ${l.length}</h3><div class="painel" style="overflow:hidden">${l.map(linha).join('')}</div>`).join(''):`<div class="painel" style="padding:32px;text-align:center;color:var(--suave)">Nenhum card atribuído a você. Defina o responsável no detalhe de um card para ele aparecer aqui.</div>`}`;
+}
+/* ===== Importação por planilha Excel ===== */
+async function enviarPlanilha(simular){
+  const im=U.imp;if(!im?.buf)return;im.busy=true;im.feito=null;render();
+  try{
+    const r=await fetch(`/api/importar?boardId=${encodeURIComponent(im.boardId)}${simular?'&simular=1':''}`,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Requested-With':'quadros'},body:im.buf});
+    if(r.status===401){location.href='/entrar.html';return}
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)im.res={falha:j.erro||'Não foi possível processar a planilha.'};
+    else if(simular)im.res=j;
+    else if(j.ok){im.feito=j.linhas.length;im.res=null;im.buf=null;im.nome='';aplicar(j.estado)}
+    else im.res=j;
+  }catch{im.res={falha:'Sem conexão com o servidor.'}}
+  im.busy=false;render();
+}
+function importarPage(){
+  if(!S.boards.length)return vazioPage();
+  const im=U.imp||(U.imp={boardId:S.ui.boardId||S.boards[0].id,nome:'',buf:null,res:null,busy:false,feito:null});
+  const b=S.boards.find(x=>x.id===im.boardId)||S.boards[0];im.boardId=b.id;
+  const r=im.res;
+  const tbl=(cab,linhas)=>`<div class="painel" style="overflow:auto;max-height:340px;margin-top:8px"><table><thead><tr>${cab.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}</tbody></table></div>`;
+  return`<h1 style="margin:0 0 4px">Importar cards por planilha</h1>
+  <p style="color:var(--suave);margin:0 0 16px">Cada linha da planilha Excel vira um card e cada coluna preenche um campo com o valor da célula.</p>
+  <div class="painel" style="padding:18px;margin-bottom:14px">
+    <label class="r" for="imp-b" style="margin-top:0">Board de destino</label>
+    <select class="c" id="imp-b" data-in="imp-board" style="min-width:260px">${S.boards.map(x=>`<option value="${x.id}" ${x.id===b.id?'selected':''}>${esc(x.nome)} (${esc(x.prefixo)})</option>`).join('')}</select>
+  </div>
+  <div class="painel" style="padding:18px;margin-bottom:14px">
+    <h3 style="margin:0 0 6px">1. Baixe a planilha modelo</h3>
+    <p style="margin:0 0 10px;color:var(--suave)">O modelo já vem com as colunas dos campos atuais do sistema, linhas de exemplo (apague-as antes de importar) e uma aba <b>Instruções</b> com os valores aceitos em cada campo. Em <b>Pai</b>, informe o código de um card existente (ex.: ${esc(b.prefixo)}-1) ou o título de um card/linha anterior.</p>
+    <a class="btn p" href="/api/modelo-importacao?boardId=${encodeURIComponent(b.id)}" download style="text-decoration:none;display:inline-block">⬇ Baixar planilha modelo (.xlsx)</a>
+  </div>
+  <div class="painel" style="padding:18px">
+    <h3 style="margin:0 0 6px">2. Envie a planilha preenchida</h3>
+    <label class="btn" for="imp-arq" style="display:inline-block;cursor:pointer">📎 Escolher arquivo .xlsx</label>
+    <input type="file" id="imp-arq" data-in="imp-arq" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="position:absolute;opacity:0;width:1px;height:1px">
+    <span style="margin-left:10px">${im.nome?esc(im.nome):'<span style="color:var(--suave)">nenhum arquivo selecionado</span>'}</span>
+    ${im.busy?'<p role="status" style="color:var(--suave)">Processando…</p>':''}
+    ${im.feito!=null?`<div role="status" class="err" style="background:#D1FAE5;color:#065F46;margin-top:12px">✔ ${im.feito} ${im.feito===1?'card criado':'cards criados'} em ${esc(b.nome)}. <button class="btn s" data-a="board" data-id="${b.id}">Abrir o board</button></div>`:''}
+    ${r?.falha?`<div class="err" role="alert" style="margin-top:12px">${esc(r.falha)}</div>`:''}
+    ${r&&!r.falha?`
+      <p style="margin:14px 0 6px"><b>${r.total}</b> ${r.total===1?'linha lida':'linhas lidas'}: ${r.ok?`<b style="color:#047857">todas válidas</b>`:`<b style="color:#B91C1C">${r.erros.length} ${r.erros.length===1?'erro':'erros'}</b> — corrija a planilha e envie novamente (nada foi criado)`}.</p>
+      ${r.avisos.map(a=>`<p class="mini" style="margin:2px 0;color:#92400E">⚠ ${esc(a)}</p>`).join('')}
+      ${r.erros.length?tbl(['Linha','Problema'],r.erros.slice(0,200).map(e=>`<tr><td style="white-space:nowrap">${e.linha}</td><td style="color:#B91C1C">${esc(e.mensagem)}</td></tr>`)):''}
+      ${r.ok?tbl(['Linha','Tipo','Título','Pai','Status'],r.linhas.slice(0,300).map(l=>`<tr><td>${l.linha}</td><td>${ic(l.tipo,16)} ${INFO[l.tipo].n}</td><td>${esc(l.titulo)}</td><td>${esc(l.pai)}</td><td>${esc(l.status)}</td></tr>`))+`<div class="linha" style="justify-content:flex-end;margin-top:12px"><button class="btn p" data-a="imp-go" ${im.busy?'disabled':''}>Importar ${r.linhas.length} ${r.linhas.length===1?'card':'cards'}</button></div>`:''}`:''}
+  </div>`;
 }
 function vazioPage(){return`<div class="painel" style="padding:40px;text-align:center"><h2 style="margin-top:0">Nenhum board ainda</h2><p style="color:var(--suave)">${pode('admin')?'Crie o primeiro board para começar a organizar seus cards.':'Peça a um administrador para criar um board.'}</p>${pode('admin')?'<button class="btn p" data-a="nboard">＋ Novo board</button>':''}</div>`}
 function usuariosPage(){
@@ -403,7 +450,7 @@ function render(){
   {const w=document.getElementById('gw');if(w)U.gSc=[w.scrollLeft,w.scrollTop]}
   const cont=document.getElementById('conteudo');const sc=cont?[cont.scrollLeft,cont.scrollTop]:[0,0];
   const foco=document.activeElement?.id;
-  const pagina=U.page==='inicio'?inicioPage():U.page==='campos'?camposPage():U.page==='usuarios'?usuariosPage():S.boards.length?boardPage():vazioPage();
+  const pagina=U.page==='inicio'?inicioPage():U.page==='campos'?camposPage():U.page==='usuarios'?usuariosPage():U.page==='importar'?importarPage():S.boards.length?boardPage():vazioPage();
   document.getElementById('app').innerHTML=`${sidebar()}<main class="corpo">${topo()}<div id="conteudo">${pagina}</div></main>${U.card&&item(U.card)?detalhe():''}${U.dialog?({novo:dlgNovo,campo:dlgCampo,config:dlgConfig,board:dlgBoard})[U.dialog.t]():''}`;
   const n=document.getElementById('conteudo');n.scrollLeft=sc[0];n.scrollTop=sc[1];
   const gw=document.getElementById('gw');if(gw){if(U.gFocus){gw.scrollLeft=Math.max(0,diffI(U.gA,hoje())*U.gpx-120);U.gFocus=false}else if(U.gSc){gw.scrollLeft=U.gSc[0];gw.scrollTop=U.gSc[1]}}
@@ -421,6 +468,9 @@ document.addEventListener('click',async e=>{
   switch(a){
     case'board':S.ui.boardId=id;U.page='board';U.card=null;U.backAberto=null;U.filtro={q:'',resp:'',prio:''};R();break;
     case'campos':U.page='campos';R();break;
+    case'importar':U.page='importar';U.imp=null;R();break;
+    case'imp-go':await enviarPlanilha(false);break;
+    case'imp-val':await enviarPlanilha(true);break;
     case'inicio':U.page='inicio';U.card=null;render();break;
     case'meu':{const it=item(id);if(it){S.ui.boardId=it.boardId;U.card=id;U.aba='com';U.confirm=false;U.erro='';render()}break}
     case'usuarios':if(pode('admin')){U.page='usuarios';U.erro='';R()}break;
@@ -464,6 +514,11 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',async e=>{
   const el=e.target.closest('[data-in]');if(!el)return;const k=el.dataset.in,id=el.dataset.id;
+  if(k==='imp-board'){U.imp.boardId=el.value;U.imp.res=null;U.imp.feito=null;render();return}
+  if(k==='imp-arq'){const f=el.files[0];if(!f)return;U.imp.res=null;U.imp.feito=null;
+    if(!/\.xlsx$/i.test(f.name)){U.imp.buf=null;U.imp.nome='';U.imp.res={falha:'Selecione um arquivo do Excel no formato .xlsx.'};render();return}
+    if(f.size>5e6){U.imp.buf=null;U.imp.nome='';U.imp.res={falha:'O arquivo tem mais de 5 MB.'};render();return}
+    U.imp.buf=await f.arrayBuffer();U.imp.nome=f.name;await enviarPlanilha(true);return}
   if(k==='u-papel'){await api('PATCH',`/api/usuarios/${id}`,{papel:el.value});render();return}
   if(k==='gproj'){gcfg().proj=el.value;U.gFech=new Set();U.gFocus=true;R();return}
   if(k==='fresp'){U.filtro.resp=el.value;render();return}

@@ -11,21 +11,21 @@ const texto = (v, max, nome) => {
 };
 const log = (db, itemId, usuarioId, acao) => db.prepare("INSERT INTO historico (item_id,usuario_id,acao,criado) VALUES (?,?,?,?)").run(itemId, usuarioId, acao, agora());
 
-const camposAtivos = (db) => db.prepare("SELECT * FROM campos WHERE excluido_em IS NULL ORDER BY criado, rowid").all().map(mapCampo);
+export const camposAtivos = (db) => db.prepare("SELECT * FROM campos WHERE excluido_em IS NULL ORDER BY criado, rowid").all().map(mapCampo);
 function mapCampo(c) {
   const o = { id: c.id, nome: c.nome, tipo: c.tipo, sistema: !!c.sistema, card: !!c.card, tipos: j(c.tipos, {}) };
   if (c.opcoes) o.opcoes = j(c.opcoes, []);
   if (c.expr) o.expr = c.expr;
   return o;
 }
-const idsUsuarios = (db) => new Set(db.prepare("SELECT id FROM usuarios WHERE ativo=1").all().map((u) => u.id));
+export const idsUsuarios = (db) => new Set(db.prepare("SELECT id FROM usuarios WHERE ativo=1").all().map((u) => u.id));
 
 function obterItem(db, id) {
   const it = db.prepare("SELECT * FROM itens WHERE id=?").get(id);
   if (!it) throw new ErroRegra("Card não encontrado.", 404);
   return it;
 }
-function obterBoard(db, id) {
+export function obterBoard(db, id) {
   const b = db.prepare("SELECT * FROM boards WHERE id=?").get(id);
   if (!b) throw new ErroRegra("Board não encontrado.", 404);
   return { ...b, vis: j(b.vis, {}) };
@@ -65,7 +65,12 @@ export function estado(db, u) {
 /* ===== Cards ===== */
 export function criarCard(db, u, d) {
   exigirEdicao(u);
-  return transacao(db, () => {
+  return transacao(db, () => criarCardSemTransacao(db, u, d));
+}
+
+/** Mesma regra de criarCard, para uso dentro de uma transação já aberta (ex.: importação). */
+export function criarCardSemTransacao(db, u, d) {
+  {
     const board = obterBoard(db, d.boardId);
     if (!TIPOS.includes(d.tipo)) throw new ErroRegra("Tipo de card inválido.");
     const titulo = texto(d.titulo, 200, "o título");
@@ -86,7 +91,7 @@ export function criarCard(db, u, d) {
     for (const r of resp) db.prepare("INSERT INTO responsaveis (item_id,usuario_id) VALUES (?,?)").run(id, r);
     log(db, id, u.id, "criou o card");
     return id;
-  });
+  }
 }
 
 function validarResp(db, resp) {

@@ -55,6 +55,21 @@ const assert = require("node:assert/strict");
   const dep2 = (await api("GET", "/api/estado")).estado.items.find((i) => i.id === st);
   assert.notEqual(dep2.campos.f_ent, dia(-5));
 
+  // importação por planilha: baixa o modelo, valida e importa
+  await page.reload();
+  await page.click('[data-a="importar"]');
+  await page.setInputFiles("#imp-arq", { name: "ruim.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("isto não é um xlsx") });
+  await page.waitForSelector("[role=alert]");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("text=Baixar planilha modelo")]);
+  const arquivo = require("node:path").join(require("node:os").tmpdir(), "modelo-e2e.xlsx");
+  await dl.saveAs(arquivo);
+  await page.setInputFiles("#imp-arq", arquivo);
+  await page.waitForSelector("text=todas válidas");
+  await page.click("text=Importar 5 cards");
+  await page.waitForSelector("text=5 cards criados");
+  await page.click("text=Abrir o board");
+  await page.waitForSelector("text=Exemplo: Carga de materiais");
+
   // administração de usuários
   await page.click('[data-a="usuarios"]');
   await page.fill("#nu-n", "Leitora"); await page.fill("#nu-e", "l@x.com"); await page.fill("#nu-s", "12345678"); await page.selectOption("#nu-p", "LEITOR");
