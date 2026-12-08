@@ -1,4 +1,4 @@
-// Teste de ponta a ponta no navegador (opcional: requer o pacote "playwright" instalado).
+// Teste de ponta a ponta no navegador (opcional: requer o pacote "playwright" instalado). Servidor em modo padrão (sem login).
 // Uso:  1) inicie o servidor com um banco vazio:  PORT=3200 DB_FILE=/tmp/e2e.db npm start
 //       2) rode:  BASE=http://localhost:3200 CHROMIUM_PATH=/caminho/do/chromium node tests/e2e-navegador.cjs
 const { chromium } = require("playwright");
@@ -13,14 +13,8 @@ const assert = require("node:assert/strict");
   page.on("pageerror", (e) => errosJs.push(String(e)));
 
   await page.goto(BASE + "/");
-  assert.match(page.url(), /entrar\.html$/, "sem sessão deve ir ao login");
-  await page.fill("#email", "admin@exemplo.com"); await page.fill("#senha", "errada"); await page.click("button.p");
-  await page.waitForSelector("#erro:not([hidden])");
-  assert.equal(await page.textContent("#erro"), "E-mail ou senha incorretos.");
-  await page.fill("#senha", "troque-esta-senha"); await page.click("button.p");
-  await page.waitForURL(BASE + "/");
-  await page.waitForSelector("text=Nenhum board ainda");
-
+  await page.waitForSelector("text=Olá, Administrador");
+  await page.waitForSelector("text=Nenhum card atribuído a você");
   await page.click("text=＋ Novo board >> nth=0");
   await page.fill("#nb-n", "Projetos SAP"); await page.fill("#nb-p", "sap"); await page.click("text=Criar board");
   await page.waitForSelector(".top >> text=Projetos SAP");
@@ -33,7 +27,16 @@ const assert = require("node:assert/strict");
   const ft = (await api("POST", "/api/cards", { boardId: bd.id, tipo: "FEATURE", titulo: "Dados mestres", parent: ep, col: c0, campos: {} })).id;
   const st = (await api("POST", "/api/cards", { boardId: bd.id, tipo: "USER_STORY", titulo: "Carga de materiais", parent: ft, col: c0, campos: { f_ini: dia(-15), f_ent: dia(-5) } })).id;
   await api("POST", "/api/cards", { boardId: bd.id, tipo: "TASK", titulo: "Mapear campos", parent: st, col: c0, campos: { f_ini: dia(-15), f_ent: dia(-9) } });
-  await page.reload(); await page.waitForSelector("text=Carga de materiais");
+  // Início: "Meus cards" mostra só os cards atribuídos ao usuário atual
+  const eu = est.eu.id;
+  await api("PATCH", `/api/cards/${st}`, { resp: [eu] });
+  await page.reload();
+  await page.waitForSelector(".meu >> text=Carga de materiais");
+  assert.equal(await page.locator(".meu").count(), 1, "só o card atribuído aparece");
+  assert.match(await page.locator(".meu.late").innerText(), /atraso/);
+  await page.click(".meu"); await page.waitForSelector('[role="dialog"]');
+  await page.keyboard.press("Escape");
+  await page.click('[data-a="board"]'); await page.waitForSelector("text=Carga de materiais");
 
   // arrastar e soltar entre colunas persiste no servidor
   await page.locator("[data-card]", { hasText: "Carga de materiais" }).first().dragTo(page.locator("[data-col]").nth(1));

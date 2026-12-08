@@ -45,7 +45,7 @@ function formula(src,res){
 
 /* ===== Estado ===== */
 let S=null;
-const U={page:'board',nivelOpen:false,exp:{},dialog:null,card:null,filtro:{q:'',resp:'',prio:''},aba:'com',confirm:false,backAberto:null,drag:null,erro:''};
+const U={page:'inicio',nivelOpen:false,exp:{},dialog:null,card:null,filtro:{q:'',resp:'',prio:''},aba:'com',confirm:false,backAberto:null,drag:null,erro:''};
 /* Preferências de interface (visão, nível, zoom...) são salvas por usuário no servidor */
 const salvar=()=>{clearTimeout(salvar.t);salvar.t=setTimeout(()=>{if(!S)return;const{papel,...p}=S.ui;fetch('/api/prefs',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)}).catch(()=>{})},400)};
 function aplicar(e){
@@ -140,6 +140,7 @@ function doNivel(b){
 /* ===== Páginas ===== */
 function sidebar(){
   return`<aside class="lat"><div class="logo"><i>▦</i>Quadros</div><nav aria-label="Principal">
+  <button class="item ${U.page==='inicio'?'ativo':''}" data-a="inicio">⌂ Início</button>
   <h4>Boards</h4>${S.boards.map(b=>`<button class="item ${U.page==='board'&&b.id===S.ui.boardId?'ativo':''}" data-a="board" data-id="${b.id}"><span class="dot" style="background:${b.cor}"></span>${esc(b.nome)}</button>`).join('')}
   ${pode('admin')?'<button class="item" style="color:#94a3b8" data-a="nboard">＋ Novo board</button>':''}
   <h4>Administração</h4><button class="item ${U.page==='campos'?'ativo':''}" data-a="campos">☰ Campos personalizados</button>
@@ -149,7 +150,7 @@ function sidebar(){
 }
 function topo(){
   const b=board();
-  return`<header class="top"><div class="crumb">${U.page==='campos'?'<b>Campos personalizados</b>':U.page==='usuarios'?'<b>Usuários</b>':b?`Boards / <b>${esc(b.nome)}</b>`:'<b>Boards</b>'}</div>
+  return`<header class="top"><div class="crumb">${U.page==='inicio'?'<b>Início</b>':U.page==='campos'?'<b>Campos personalizados</b>':U.page==='usuarios'?'<b>Usuários</b>':b?`Boards / <b>${esc(b.nome)}</b>`:'<b>Boards</b>'}</div>
   <div class="busca"><input type="search" id="gq" data-in="busca" placeholder="Buscar cards, boards, campos..." aria-label="Busca global" autocomplete="off"><div id="sr" hidden></div></div></header>`;
 }
 function boardPage(){
@@ -203,6 +204,24 @@ function camposPage(){
   <td style="text-align:center">${c.sistema?'—':`<details class="conf"><summary class="btn s" aria-label="Excluir campo ${esc(c.nome)}" ${adm?'':'style="opacity:.4;pointer-events:none"'}>🗑</summary><div class="pop" role="alertdialog"><p style="margin:0 0 10px">Excluir o campo ‘${esc(c.nome)}’? Ele será removido de todos os boards mas os valores já preenchidos nos cards ficam preservados.</p><div class="linha" style="justify-content:flex-end"><button class="btn" data-a="cancel">Cancelar</button><button class="btn d" data-a="delc" data-id="${c.id}">Excluir campo</button></div></div></details>`}</td></tr>`).join('')}`).join('')}</tbody></table></div>`;
 }
 
+/* Início: cards atribuídos à pessoa logada (S.eu.id vem do servidor; com login ligado é o usuário da sessão) */
+function inicioPage(){
+  const meus=S.items.filter(i=>i.resp.includes(S.eu.id));
+  const prazo=i=>i.campos.f_ent||'9999-99-99';
+  const ord=(a,b)=>prazo(a)<prazo(b)?-1:prazo(a)>prazo(b)?1:a.num-b.num;
+  const grupos=[['EM_PROGRESSO','Em andamento'],['PENDENTE','A fazer'],['CONCLUIDO','Concluídos']].map(([k,n])=>[k,n,meus.filter(i=>cat(i)===k).sort(ord)]);
+  const abertos=meus.filter(i=>cat(i)!=='CONCLUIDO'),atrasados=abertos.filter(i=>diasAtraso(i)>0);
+  const linha=it=>{const b=S.boards.find(x=>x.id===it.boardId),c=col(b,it.col),at=diasAtraso(it),ent=it.campos.f_ent;
+    return`<button class="meu ${at?'late':''}" data-a="meu" data-id="${it.id}" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:${at?'#FEF2F2':'#fff'};border:0;border-bottom:1px solid var(--borda);padding:10px 14px;cursor:pointer">
+      ${ic(it.tipo,20)}<span style="color:var(--suave);font-size:12px">${codigo(it)}</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${at?'font-weight:700;color:#991B1B':''}">${esc(it.titulo)}</span>
+      <span class="chip">${esc(b.nome)}</span><span class="chip" style="font-weight:500">${esc(c?.nome||'')}</span>
+      <span style="min-width:150px;text-align:right;font-size:12px;${at?'color:#B91C1C;font-weight:700':'color:var(--suave)'}">${at?`⚠ ${at} ${at===1?'dia':'dias'} de atraso`:ent?`Entrega ${fmtData(ent)}`:'Sem data de entrega'}</span></button>`};
+  const kpi=(n,t,cor)=>`<div class="painel" style="padding:14px 18px;min-width:150px"><div style="font-size:26px;font-weight:700;${cor?'color:'+cor:''}">${n}</div><div style="color:var(--suave);font-size:13px">${t}</div></div>`;
+  return`<h1 style="margin:0 0 4px">Olá, ${esc(S.eu.nome.split(' ')[0])}</h1><p style="color:var(--suave);margin:0 0 16px">Seus cards em todos os boards.</p>
+  <div class="linha" style="gap:12px;margin-bottom:20px">${kpi(abertos.length,'cards abertos')}${kpi(atrasados.length,'em atraso',atrasados.length?'#DC2626':'')}${kpi(meus.length-abertos.length,'concluídos')}</div>
+  <h2 style="font-size:16px;margin:0 0 10px">Meus cards</h2>
+  ${meus.length?grupos.filter(g=>g[2].length).map(([k,n,l])=>`<h3 style="font-size:13px;color:var(--suave);margin:16px 0 6px">${n} · ${l.length}</h3><div class="painel" style="overflow:hidden">${l.map(linha).join('')}</div>`).join(''):`<div class="painel" style="padding:32px;text-align:center;color:var(--suave)">Nenhum card atribuído a você. Defina o responsável no detalhe de um card para ele aparecer aqui.</div>`}`;
+}
 function vazioPage(){return`<div class="painel" style="padding:40px;text-align:center"><h2 style="margin-top:0">Nenhum board ainda</h2><p style="color:var(--suave)">${pode('admin')?'Crie o primeiro board para começar a organizar seus cards.':'Peça a um administrador para criar um board.'}</p>${pode('admin')?'<button class="btn p" data-a="nboard">＋ Novo board</button>':''}</div>`}
 function usuariosPage(){
   return`<div class="linha" style="margin-bottom:12px"><h1>Usuários</h1></div>
@@ -216,7 +235,7 @@ function usuariosPage(){
   <div class="linha" style="justify-content:flex-end;margin-top:14px"><button class="btn p">Criar usuário</button></div></form>`;
 }
 
-/* ===== Campos: editores =====
+/* ===== Campos: editores ===== */
 function editor(c,v,id,extra=''){
   const a=`id="${id}" ${extra}`;
   switch(c.tipo){
@@ -384,7 +403,7 @@ function render(){
   {const w=document.getElementById('gw');if(w)U.gSc=[w.scrollLeft,w.scrollTop]}
   const cont=document.getElementById('conteudo');const sc=cont?[cont.scrollLeft,cont.scrollTop]:[0,0];
   const foco=document.activeElement?.id;
-  const pagina=U.page==='campos'?camposPage():U.page==='usuarios'?usuariosPage():S.boards.length?boardPage():vazioPage();
+  const pagina=U.page==='inicio'?inicioPage():U.page==='campos'?camposPage():U.page==='usuarios'?usuariosPage():S.boards.length?boardPage():vazioPage();
   document.getElementById('app').innerHTML=`${sidebar()}<main class="corpo">${topo()}<div id="conteudo">${pagina}</div></main>${U.card&&item(U.card)?detalhe():''}${U.dialog?({novo:dlgNovo,campo:dlgCampo,config:dlgConfig,board:dlgBoard})[U.dialog.t]():''}`;
   const n=document.getElementById('conteudo');n.scrollLeft=sc[0];n.scrollTop=sc[1];
   const gw=document.getElementById('gw');if(gw){if(U.gFocus){gw.scrollLeft=Math.max(0,diffI(U.gA,hoje())*U.gpx-120);U.gFocus=false}else if(U.gSc){gw.scrollLeft=U.gSc[0];gw.scrollTop=U.gSc[1]}}
@@ -402,6 +421,8 @@ document.addEventListener('click',async e=>{
   switch(a){
     case'board':S.ui.boardId=id;U.page='board';U.card=null;U.backAberto=null;U.filtro={q:'',resp:'',prio:''};R();break;
     case'campos':U.page='campos';R();break;
+    case'inicio':U.page='inicio';U.card=null;render();break;
+    case'meu':{const it=item(id);if(it){S.ui.boardId=it.boardId;U.card=id;U.aba='com';U.confirm=false;U.erro='';render()}break}
     case'usuarios':if(pode('admin')){U.page='usuarios';U.erro='';R()}break;
     case'sair':await api('POST','/api/sair',{},true);location.href='/entrar.html';break;
     case'nivel':U.nivelOpen=!U.nivelOpen;render();break;

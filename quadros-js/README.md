@@ -25,6 +25,7 @@ Backup: copie o arquivo `dados/quadros.db` (com o servidor parado).
 
 - Sem login por padrão; modo opcional `AUTENTICACAO=ligada` com senha (scrypt), sessão por cookie HttpOnly e limite de tentativas.
 - Perfis **Administrador / Membro / Leitor**, validados **no servidor** em toda operação.
+- **Página inicial (Início)** com a seção "Meus cards": os cards em que a pessoa atual é responsável, em todos os boards, agrupados por status, com prazo e atraso em destaque. Usa o usuário da sessão (`eu`); hoje, sem login, é o administrador, e ao ligar o login (`AUTENTICACAO=ligada`) passa a mostrar os cards de cada pessoa automaticamente.
 - Boards com colunas configuráveis (WIP e categoria de status), níveis Epic/Feature/User Story, cards com filhos expansíveis, backlog em árvore, lista, filtros e busca global.
 - Detalhe do card: comentários, histórico, campos, responsáveis, exclusão com escolha (excluir filhos ou desvinculá-los).
 - Campos personalizados por tipo (matriz), obrigatórios, ocultar por board, exclusão lógica (somente admin), fórmulas.
