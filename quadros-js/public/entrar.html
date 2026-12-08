@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar — Quadros</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/estilo.css">
+</head>
+<body style="align-items:center;justify-content:center">
+<main style="width:100%;max-width:380px;padding:16px">
+  <div class="logo" style="color:var(--texto);font-size:20px;margin-bottom:16px"><i>▦</i>Quadros</div>
+  <form id="f" class="painel" style="padding:24px" novalidate>
+    <h1 style="margin:0 0 16px;font-size:20px">Entrar</h1>
+    <div id="erro" class="err" role="alert" hidden></div>
+    <label class="r" for="email">E-mail</label>
+    <input class="c" style="width:100%" id="email" type="email" autocomplete="username" required>
+    <label class="r" for="senha">Senha</label>
+    <input class="c" style="width:100%" id="senha" type="password" autocomplete="current-password" required>
+    <button class="btn p" style="width:100%;margin-top:18px;justify-content:center">Entrar</button>
+  </form>
+</main>
+<script src="/entrar.js"></script>
+</body>
+</html>

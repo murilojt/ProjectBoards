@@ -1,0 +1,12 @@
+{
+  "name": "quadros-js",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Quadros: gestão de cards estilo Kanban em HTML + JavaScript puro, servidor Node e banco SQLite embutido (sem dependências).",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"tests/*.test.js\""
+  }
+}
