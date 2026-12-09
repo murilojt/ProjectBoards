@@ -212,11 +212,11 @@ function inicioPage(){
   const ord=(a,b)=>prazo(a)<prazo(b)?-1:prazo(a)>prazo(b)?1:a.num-b.num;
   const grupos=[['EM_PROGRESSO','Em andamento'],['PENDENTE','A fazer'],['CONCLUIDO','Concluídos']].map(([k,n])=>[k,n,meus.filter(i=>cat(i)===k).sort(ord)]);
   const abertos=meus.filter(i=>cat(i)!=='CONCLUIDO'),atrasados=abertos.filter(i=>diasAtraso(i)>0);
-  const linha=it=>{const b=S.boards.find(x=>x.id===it.boardId),c=col(b,it.col),at=diasAtraso(it),ent=it.campos.f_ent;
+  const linha=it=>{const b=S.boards.find(x=>x.id===it.boardId),c=col(b,it.col),at=diasAtraso(it),ent=it.campos.f_ent,entregue=it.campos.f_conc;
     return`<button class="meu ${at?'late':''}" data-a="meu" data-id="${it.id}" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:${at?'#FEF2F2':'#fff'};border:0;border-bottom:1px solid var(--borda);padding:10px 14px;cursor:pointer">
       ${ic(it.tipo,20)}<span style="color:var(--suave);font-size:12px">${codigo(it)}</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${at?'font-weight:700;color:#991B1B':''}">${esc(it.titulo)}</span>
       <span class="chip">${esc(b.nome)}</span><span class="chip" style="font-weight:500">${esc(c?.nome||'')}</span>
-      <span style="min-width:150px;text-align:right;font-size:12px;${at?'color:#B91C1C;font-weight:700':'color:var(--suave)'}">${at?`⚠ ${at} ${at===1?'dia':'dias'} de atraso`:ent?`Entrega ${fmtData(ent)}`:'Sem data de entrega'}</span></button>`};
+      <span style="min-width:150px;text-align:right;font-size:12px;${at?'color:#B91C1C;font-weight:700':'color:var(--suave)'}">${at?`⚠ ${at} ${at===1?'dia':'dias'} de atraso`:cat(it)==='CONCLUIDO'&&entregue?`Entregue em ${fmtData(entregue)}`:ent?`Prazo ${fmtData(ent)}`:'Sem data fim'}</span></button>`};
   const kpi=(n,t,cor)=>`<div class="painel" style="padding:14px 18px;min-width:150px"><div style="font-size:26px;font-weight:700;${cor?'color:'+cor:''}">${n}</div><div style="color:var(--suave);font-size:13px">${t}</div></div>`;
   return`<h1 style="margin:0 0 4px">Olá, ${esc(S.eu.nome.split(' ')[0])}</h1><p style="color:var(--suave);margin:0 0 16px">Seus cards em todos os boards.</p>
   <div class="linha" style="gap:12px;margin-bottom:20px">${kpi(abertos.length,'cards abertos')}${kpi(atrasados.length,'em atraso',atrasados.length?'#DC2626':'')}${kpi(meus.length-abertos.length,'concluídos')}</div>
@@ -360,7 +360,7 @@ function dlgCampo(){
    <label class="r" for="c-nome">Nome do campo *</label><input class="c" style="width:100%" id="c-nome" required>
    <label class="r" for="c-tipo">Tipo de dado</label><select class="c" style="width:100%" id="c-tipo" data-in="c-tipo">${Object.entries(TIPOS_DADO).map(([k,v])=>`<option value="${k}" ${d.tipoDado===k?'selected':''}>${v}</option>`).join('')}</select>
    ${['LISTA','MULTISSELECAO'].includes(d.tipoDado)?`<label class="r" for="c-op">Itens da lista (um por linha)</label><textarea class="c" rows="3" id="c-op"></textarea>`:''}
-   ${d.tipoDado==='FORMULA'?`<label class="r" for="c-ex">Fórmula</label><textarea class="c" rows="2" id="c-ex" placeholder='[Data de entrega] < HOJE() E [Status] != "Concluído"'></textarea>`:''}
+   ${d.tipoDado==='FORMULA'?`<label class="r" for="c-ex">Fórmula</label><textarea class="c" rows="2" id="c-ex" placeholder='[Data fim] < HOJE() E [Status] != "Concluído"'></textarea>`:''}
    <label class="r">Aplicar nos tipos de card</label><div class="fl2" id="c-tipos">${TIPOS.map(t=>`<label><input type="checkbox" value="${t}" ${d.tipoIni===t?'checked':''}>${INFO[t].n}</label>`).join('')}</div>
    <label style="display:flex;gap:6px;margin-top:12px"><input type="checkbox" id="c-ob"> Campo obrigatório ao criar o card</label>
    <label style="display:flex;gap:6px;margin-top:8px"><input type="checkbox" id="c-sis"> Campo padrão do sistema (aparece em todos os boards)</label>

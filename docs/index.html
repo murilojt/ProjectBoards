@@ -163,6 +163,7 @@ function formula(src,res){
 }
 
 /* ===== Dados de exemplo: Projetos SAP ===== */
+const col_cat=(boards,i)=>boards.find(b=>b.id===i.boardId).colunas.find(c=>c.id===i.col)?.cat;
 function seed(){
   const users=[{id:'u1',nome:'Murilo Tin',cor:'#0F766E'},{id:'u2',nome:'Ana Lima',cor:'#B45309'},{id:'u3',nome:'Rafael Souza',cor:'#4338CA'},{id:'u4',nome:'João Pereira',cor:'#BE185D'}];
   const mkCols=()=>[['A fazer','#6B7280','PENDENTE',null],['Em andamento','#B45309','EM_PROGRESSO',5],['Em revisão','#92400E','EM_PROGRESSO',null],['Homologação','#5B21B6','EM_PROGRESSO',null],['Concluído','#0F766E','CONCLUIDO',null]].map(([nome,cor,cat,wip],i)=>({id:'c'+i+uid(),nome,cor,cat,wip}));
@@ -171,9 +172,10 @@ function seed(){
     {id:'f_pts',nome:'Story points',tipo:'NUMERO',sistema:true,card:true,tipos:{USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false},BUG:{ativo:true,obrig:false}}},
     {id:'f_mod',nome:'Módulo SAP',tipo:'LISTA',opcoes:['FI','CO','MM','SD','PP','HCM','BASIS'],card:true,tipos:{FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},BUG:{ativo:true,obrig:false}}},
     {id:'f_ini',nome:'Data de início',tipo:'DATA',sistema:true,card:false,tipos:{EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false}}},
-    {id:'f_ent',nome:'Data de entrega',tipo:'DATA',sistema:true,card:false,tipos:{EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false}}},
+    {id:'f_ent',nome:'Data fim',tipo:'DATA',sistema:true,card:false,tipos:{EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false}}},
+    {id:'f_conc',nome:'Data de entrega',tipo:'DATA',sistema:true,card:false,tipos:{USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false}}},
     {id:'f_amb',nome:'Ambiente',tipo:'LISTA',opcoes:['DEV','QAS','PRD'],card:true,tipos:{BUG:{ativo:true,obrig:true}}},
-    {id:'f_prz',nome:'Prazo estourado',tipo:'FORMULA',expr:'[Data de entrega] < HOJE() E [Status] != "Concluído"',card:true,tipos:{FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false}}},
+    {id:'f_prz',nome:'Prazo estourado',tipo:'FORMULA',expr:'[Data fim] < HOJE() E [Status] != "Concluído"',card:true,tipos:{FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false}}},
   ];
   const boards=[];const items=[];
   const novoBoard=(nome,prefixo,cor)=>{const b={id:'b'+uid(),nome,prefixo,cor,prox:1,colunas:mkCols(),vis:{}};boards.push(b);return b};
@@ -235,12 +237,20 @@ function seed(){
     const dur=(st.campos.f_pts||3)+5;st.campos.f_ini=addIso(st.campos.f_ent,-dur);
     const ts=items.filter(t=>t.parent===st.id&&t.tipo==='TASK');
     ts.forEach((t,k)=>{const a=Math.floor(k*dur/ts.length),b=Math.max(a,Math.floor((k+1)*dur/ts.length)-1);t.campos.f_ini=addIso(st.campos.f_ent,-dur+a);t.campos.f_ent=addIso(st.campos.f_ent,-dur+b)})});
+  items.filter(i=>(i.tipo==='TASK'||i.tipo==='USER_STORY')&&col_cat(boards,i)==='CONCLUIDO').forEach(i=>{i.campos.f_conc=addDias(-((i.num%6)+1))});
   return {users,boards,items,campos,ui:{papel:'ADMIN',boardId:sap.id,nivel:'USER_STORY',visao:'board',expand:true,g:{modo:'epics',proj:null,zoom:'mes'}}};
 }
 
 /* ===== Estado ===== */
 let S;try{S=JSON.parse(localStorage.getItem(CHAVE))}catch{}
 if(!S||!S.boards)S=seed();
+(function migrar(){ /* uma única vez, em estados salvos antes do campo "Data de entrega" automático */
+  if(S.campos.some(c=>c.id==='f_conc'))return;
+  const fe=S.campos.find(c=>c.id==='f_ent');if(fe&&fe.nome==='Data de entrega')fe.nome='Data fim';
+  const i=S.campos.findIndex(c=>c.id==='f_ent');
+  S.campos.splice(i+1,0,{id:'f_conc',nome:'Data de entrega',tipo:'DATA',sistema:true,card:false,tipos:{USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false}}});
+  S.campos.forEach(c=>{if(c.tipo==='FORMULA'&&c.expr)c.expr=c.expr.replace('[Data de entrega]','[Data fim]')});
+})();
 const U={page:'board',nivelOpen:false,exp:{},dialog:null,card:null,filtro:{q:'',resp:'',prio:''},aba:'com',confirm:false,backAberto:null,drag:null,erro:''};
 const salvar=()=>{try{localStorage.setItem(CHAVE,JSON.stringify(S))}catch{}};
 const board=()=>S.boards.find(b=>b.id===S.ui.boardId)||S.boards[0];
@@ -272,14 +282,21 @@ function criar(d){
   if(pai&&PAI[d.tipo]!==pai.tipo)return`${INFO[d.tipo].n} não pode ter ${INFO[pai.tipo].n} como pai.`;
   const e=validar(b,d.tipo,d.campos,d.resp);if(e)return e;
   const it={id:'i'+uid(),boardId:b.id,num:b.prox++,tipo:d.tipo,titulo:d.titulo.trim(),desc:'',col:d.col,parent:pai?.id||null,resp:d.resp,campos:d.campos,ordem:S.items.length,criado:Date.now(),atual:Date.now(),coms:[],hist:[{q:'u1',a:'criou o card',t:Date.now()}]};
+  if(col(b,d.col)?.cat==='CONCLUIDO'&&!it.campos.f_conc)ajustaEntrega(it,null,'CONCLUIDO');
   S.items.push(it);salvar();return'';
+}
+/* Data de entrega (f_conc): entrou numa coluna Concluído => hoje; saiu => limpa (continua editável no card) */
+function ajustaEntrega(it,catAntes,catDepois){
+  if(!S.campos.find(c=>c.id==='f_conc')?.tipos[it.tipo]?.ativo)return;
+  if(catDepois==='CONCLUIDO'&&catAntes!=='CONCLUIDO')it.campos.f_conc=hoje();
+  else if(catDepois!=='CONCLUIDO'&&catAntes==='CONCLUIDO')delete it.campos.f_conc;
 }
 function mover(id,colId,antesDe){
   if(!pode('edit'))return toast('Perfil Leitor não pode mover cards.');
   const it=item(id),b=board(),de=col(b,it.col),para=col(b,colId);
   S.items=S.items.filter(x=>x.id!==id);
   let idx=antesDe?S.items.findIndex(x=>x.id===antesDe):-1;if(idx<0)idx=S.items.length;S.items.splice(idx,0,it);
-  it.col=colId;if(de.id!==para.id)log(it,`alterou o status (${de.nome} → ${para.nome})`);it.atual=Date.now();salvar();
+  it.col=colId;ajustaEntrega(it,de.cat,para.cat);if(de.id!==para.id)log(it,`alterou o status (${de.nome} → ${para.nome})`);it.atual=Date.now();salvar();
 }
 function concluir(id,v){
   if(!pode('edit'))return toast('Perfil Leitor não pode editar.');
@@ -474,7 +491,7 @@ function dlgCampo(){
    <label class="r" for="c-nome">Nome do campo *</label><input class="c" style="width:100%" id="c-nome" required>
    <label class="r" for="c-tipo">Tipo de dado</label><select class="c" style="width:100%" id="c-tipo" data-in="c-tipo">${Object.entries(TIPOS_DADO).map(([k,v])=>`<option value="${k}" ${d.tipoDado===k?'selected':''}>${v}</option>`).join('')}</select>
    ${['LISTA','MULTISSELECAO'].includes(d.tipoDado)?`<label class="r" for="c-op">Itens da lista (um por linha)</label><textarea class="c" rows="3" id="c-op"></textarea>`:''}
-   ${d.tipoDado==='FORMULA'?`<label class="r" for="c-ex">Fórmula</label><textarea class="c" rows="2" id="c-ex" placeholder='[Data de entrega] < HOJE() E [Status] != "Concluído"'></textarea>`:''}
+   ${d.tipoDado==='FORMULA'?`<label class="r" for="c-ex">Fórmula</label><textarea class="c" rows="2" id="c-ex" placeholder='[Data fim] < HOJE() E [Status] != "Concluído"'></textarea>`:''}
    <label class="r">Aplicar nos tipos de card</label><div class="fl2" id="c-tipos">${TIPOS.map(t=>`<label><input type="checkbox" value="${t}" ${d.tipoIni===t?'checked':''}>${INFO[t].n}</label>`).join('')}</div>
    <label style="display:flex;gap:6px;margin-top:12px"><input type="checkbox" id="c-ob"> Campo obrigatório ao criar o card</label>
    <label style="display:flex;gap:6px;margin-top:8px"><input type="checkbox" id="c-sis"> Campo padrão do sistema (aparece em todos os boards)</label>

@@ -57,7 +57,7 @@ test("a planilha modelo é importável como está: 5 cards ligados por ID; IDs 6
 });
 
 test("converte datas (serial do Excel e dd/mm/aaaa), números com vírgula, listas e usuários", () => {
-  const cab = ["Tipo", "Título", "Pai", "Status", "Responsáveis", "Data de início", "Data de entrega", "Valor", "Story points"];
+  const cab = ["Tipo", "Título", "Pai", "Status", "Responsáveis", "Data de início", "Data fim", "Valor", "Story points"];
   // 46000 = 2025-12-09 no calendário do Excel
   const r = importar(db, admin, board.id, planilha([cab, ["User Story", "US com datas", "", "Em andamento", "rafa@t.com; Ana Admin", 46000, "31/12/2026", "R$ 1.234,50", "8"]]));
   assert.equal(r.ok, true, JSON.stringify(r.erros));
@@ -85,7 +85,7 @@ test("referência de pai por código existente e por título; ambiguidade e inex
 
 test("tudo ou nada: erros por linha (com número da linha) e nenhum card é criado", () => {
   const antes = contar();
-  const cab = ["Tipo", "Título", "Pai", "Status", "Ambiente", "Data de entrega", "Responsáveis", "Valor"];
+  const cab = ["Tipo", "Título", "Pai", "Status", "Ambiente", "Data fim", "Responsáveis", "Valor"];
   const r = importar(db, admin, board.id, planilha([
     cab,
     ["Epic", "Linha boa", "", "", "", "", "", ""],               // linha 2: ok

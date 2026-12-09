@@ -36,7 +36,7 @@ test("estado inicial: sem cards de exemplo, só admin e campos padrão", async (
   const { json } = await c.req("GET", "/api/estado");
   assert.equal(json.estado.items.length, 0);
   assert.equal(json.estado.boards.length, 0);
-  assert.deepEqual(json.estado.campos.map((x) => x.id).sort(), ["f_ent", "f_ini", "f_prio", "f_pts"]);
+  assert.deepEqual(json.estado.campos.map((x) => x.id).sort(), ["f_conc", "f_ent", "f_ini", "f_prio", "f_pts"]);
   assert.equal(json.estado.eu.papel, "ADMIN");
 });
 
@@ -185,4 +185,40 @@ test("modo sem login: abre direto como administrador", async () => {
   assert.equal((await fetch(b2 + "/", { redirect: "manual" })).status, 200);
   assert.equal((await fetch(b2 + "/entrar.html", { redirect: "manual" })).status, 302);
   s2.close();
+});
+
+test("Data de entrega (automática): preenchida ao fechar, limpa ao reabrir, só em Task e User Story", async () => {
+  const c = await admin();
+  const hoje = new Date().toLocaleDateString("sv-SE");
+  const est = (await c.req("GET", "/api/estado")).json.estado;
+  const conc = est.campos.find((x) => x.id === "f_conc");
+  assert.ok(conc && conc.sistema && conc.tipo === "DATA");
+  assert.deepEqual(Object.keys(conc.tipos).sort(), ["TASK", "USER_STORY"]);
+  const b = est.boards.find((x) => x.prefixo === "TST");
+  const [aFazer, , , , feito] = b.colunas;
+  const ep = (await c.req("POST", "/api/cards", { boardId: b.id, tipo: "EPIC", titulo: "Epic conc", col: aFazer.id })).json.id;
+  const ft = (await c.req("POST", "/api/cards", { boardId: b.id, tipo: "FEATURE", titulo: "Feat conc", parent: ep, col: aFazer.id })).json.id;
+  const st = (await c.req("POST", "/api/cards", { boardId: b.id, tipo: "USER_STORY", titulo: "Story conc", parent: ft, col: aFazer.id })).json.id;
+  const tk = (await c.req("POST", "/api/cards", { boardId: b.id, tipo: "TASK", titulo: "Task conc", parent: st, col: aFazer.id, campos: { f_ini: "2026-12-01", f_ent: "2026-12-10" } })).json.id;
+  const item = (e, id) => { assert.ok(e.estado, JSON.stringify(e)); return e.estado.items.find((i) => i.id === id); };
+  // fechar: preenche com a data de hoje e preserva as demais datas
+  let r = await c.req("POST", `/api/cards/${tk}/mover`, { col: feito.id });
+  assert.equal(item(r.json, tk).campos.f_conc, hoje);
+  assert.equal(item(r.json, tk).campos.f_ent, "2026-12-10");
+  // reabrir: limpa
+  r = await c.req("POST", `/api/cards/${tk}/mover`, { col: aFazer.id });
+  assert.equal(item(r.json, tk).campos.f_conc, undefined);
+  // fechar a story também
+  r = await c.req("POST", `/api/cards/${st}/mover`, { col: feito.id });
+  assert.equal(item(r.json, st).campos.f_conc, hoje);
+  // correção manual da data é permitida e não é sobrescrita ao mover dentro de colunas concluídas
+  r = await c.req("PATCH", `/api/cards/${st}`, { campos: { f_conc: "2026-11-30" } });
+  assert.equal(item(r.json, st).campos.f_conc, "2026-11-30");
+  // Epic e Feature não têm o campo (não se aplica) e nada é gravado ao fechar
+  r = await c.req("POST", `/api/cards/${ep}/mover`, { col: feito.id });
+  assert.equal(item(r.json, ep).campos.f_conc, undefined);
+  assert.equal((await c.req("PATCH", `/api/cards/${ep}`, { campos: { f_conc: "2026-11-30" } })).status, 400);
+  // criar já em coluna Concluído também preenche
+  r = await c.req("POST", "/api/cards", { boardId: b.id, tipo: "TASK", titulo: "Task nasce concluída", parent: st, col: feito.id });
+  assert.equal(item((await c.req("GET", "/api/estado")).json, r.json.id).campos.f_conc, hoje);
 });

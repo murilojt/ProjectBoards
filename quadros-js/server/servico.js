@@ -62,6 +62,19 @@ export function estado(db, u) {
   return { eu: { id: u.id, nome: u.nome, papel: u.papel }, users, boards, items, campos: camposAtivos(db), prefs: j(pr?.json, {}) };
 }
 
+/* ===== Data de entrega automática (ao fechar o card) ===== */
+const hojeLocal = () => new Date().toLocaleDateString("sv-SE"); // AAAA-MM-DD no fuso do servidor
+
+/** Aplica a regra da "Data de entrega" (campo f_conc): entrou numa coluna Concluído => data de hoje; saiu => limpa. */
+function ajustarConclusao(db, tipo, valores, catAntes, catDepois) {
+  const campo = camposAtivos(db).find((c) => c.id === "f_conc");
+  if (!campo || !campo.tipos?.[tipo]?.ativo) return valores;
+  const out = { ...valores };
+  if (catDepois === "CONCLUIDO" && catAntes !== "CONCLUIDO") out.f_conc = hojeLocal();
+  else if (catDepois !== "CONCLUIDO" && catAntes === "CONCLUIDO") delete out.f_conc;
+  return out;
+}
+
 /* ===== Cards ===== */
 export function criarCard(db, u, d) {
   exigirEdicao(u);
@@ -78,7 +91,8 @@ export function criarCardSemTransacao(db, u, d) {
     validarPai(d.tipo, pai, board.id);
     const col = colunaDoBoard(db, d.col, board.id);
     const campos = camposAtivos(db);
-    const valores = limparValores(db, campos, d.tipo, d.campos ?? {});
+    let valores = limparValores(db, campos, d.tipo, d.campos ?? {});
+    if (col.cat === "CONCLUIDO" && !valores.f_conc) valores = ajustarConclusao(db, d.tipo, valores, null, "CONCLUIDO");
     const falta = faltantes(campos, board, d.tipo, valores);
     if (falta) throw new ErroRegra(falta);
     const resp = validarResp(db, d.resp);
@@ -163,7 +177,7 @@ export function moverCard(db, u, id, { col, antesDe }) {
   transacao(db, () => {
     const it = obterItem(db, id);
     const destino = colunaDoBoard(db, col, it.board_id);
-    const origem = db.prepare("SELECT nome FROM colunas WHERE id=?").get(it.coluna_id);
+    const origem = db.prepare("SELECT nome,cat FROM colunas WHERE id=?").get(it.coluna_id);
     // reordena o board inteiro: remove o card e insere antes do alvo (ou no fim)
     const ordem = db.prepare("SELECT id FROM itens ORDER BY ordem, rowid").all().map((x) => x.id).filter((x) => x !== id);
     let idx = antesDe ? ordem.indexOf(antesDe) : -1;
@@ -171,7 +185,8 @@ export function moverCard(db, u, id, { col, antesDe }) {
     ordem.splice(idx, 0, id);
     const up = db.prepare("UPDATE itens SET ordem=? WHERE id=?");
     ordem.forEach((x, k) => up.run(k + 1, x));
-    db.prepare("UPDATE itens SET coluna_id=?, atualizado=? WHERE id=?").run(destino.id, agora(), id);
+    const valoresNovos = ajustarConclusao(db, it.tipo, j(it.valores, {}), origem?.cat, destino.cat);
+    db.prepare("UPDATE itens SET coluna_id=?, valores=?, atualizado=? WHERE id=?").run(destino.id, JSON.stringify(valoresNovos), agora(), id);
     if (origem && destino.id !== it.coluna_id) log(db, id, u.id, `alterou o status (${origem.nome} → ${destino.nome})`);
   });
 }

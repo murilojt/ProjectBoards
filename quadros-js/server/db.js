@@ -62,7 +62,9 @@ const CAMPOS_PADRAO = [
   { id: "f_prio", nome: "Prioridade", tipo: "LISTA", opcoes: ["Alta", "Média", "Baixa"], card: 1, tipos: tiposAtivos(TODOS) },
   { id: "f_pts", nome: "Story points", tipo: "NUMERO", card: 1, tipos: tiposAtivos(["USER_STORY", "TASK", "BUG"]) },
   { id: "f_ini", nome: "Data de início", tipo: "DATA", card: 0, tipos: tiposAtivos(["EPIC", "FEATURE", "USER_STORY", "TASK"]) },
-  { id: "f_ent", nome: "Data de entrega", tipo: "DATA", card: 0, tipos: tiposAtivos(["EPIC", "FEATURE", "USER_STORY", "TASK"]) },
+  { id: "f_ent", nome: "Data fim", tipo: "DATA", card: 0, tipos: tiposAtivos(["EPIC", "FEATURE", "USER_STORY", "TASK"]) },
+  // Data de entrega: preenchida automaticamente quando o card vai para uma coluna Concluído (editável)
+  { id: "f_conc", nome: "Data de entrega", tipo: "DATA", card: 0, tipos: tiposAtivos(["USER_STORY", "TASK"]) },
 ];
 
 export function abrirBanco(arquivo = ":memory:") {
@@ -85,6 +87,9 @@ export function semear(db, { email, senha, nome = "Administrador" }) {
     db.prepare("INSERT INTO usuarios (id,nome,email,senha_hash,papel,cor,criado) VALUES (?,?,?,?,?,?,?)")
       .run(novoId("u"), nome, email, hashSenha(senha), "ADMIN", "#0F766E", t);
   }
+  // migração de bancos criados antes dos nomes atuais: f_ent passou a "Data fim"; f_conc é a "Data de entrega"
+  db.prepare("UPDATE campos SET nome='Data fim' WHERE id='f_ent' AND nome='Data de entrega'").run();
+  db.prepare("UPDATE campos SET nome='Data de entrega' WHERE id='f_conc' AND nome='Data de conclusão'").run();
   const ins = db.prepare("INSERT OR IGNORE INTO campos (id,nome,tipo,opcoes,expr,sistema,card,tipos,criado) VALUES (?,?,?,?,?,1,?,?,?)");
   for (const c of CAMPOS_PADRAO) ins.run(c.id, c.nome, c.tipo, c.opcoes ? JSON.stringify(c.opcoes) : null, null, c.card, JSON.stringify(c.tipos), t);
 }
