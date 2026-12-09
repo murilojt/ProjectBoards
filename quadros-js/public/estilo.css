@@ -135,3 +135,20 @@ details.conf .pop{right:0;top:34px;font-size:13px;padding:14px}
 .cap-card:hover{background:#f7f8f5}.cap-card .cod{color:var(--suave);font-size:12px;min-width:64px}.cap-card .tit{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cap-sub .dot,.cap-card .dot,.cap-b .dot{margin-right:6px}
 .cap-card .bd{font-size:12px;color:var(--suave);white-space:nowrap}.cap-card .per{font-size:12px;color:var(--suave);white-space:nowrap}
+/* ===== Cronograma ===== */
+.cr-tab{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.cr-tab th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--suave);text-align:left;padding:9px 7px;background:#F1F2EE;border-bottom:1px solid var(--borda);white-space:nowrap}
+.cr-tab td{padding:5px 7px;border-bottom:1px solid #eef0ec;vertical-align:middle}.cr-tab td:first-child{min-width:340px}
+.cr-n{text-align:right;white-space:nowrap;color:var(--suave)}
+.cr-l:hover{background:#fafaf8}.cr-l.cr-atr{background:#fef2f2}.cr-l.cr-atr:hover{background:#fee9e9}
+.cr-t{width:24px;min-width:24px;height:24px;padding:0;border:0;background:none;color:var(--suave)}
+.cr-cod{color:var(--suave);font-size:12px;white-space:nowrap}
+.cr-tit{border:0;background:none;padding:0;font:inherit;text-align:left;cursor:pointer;color:var(--texto)}.cr-tit:hover{text-decoration:underline}.cr-tit.neg{font-weight:700}
+.cr-d{padding:4px 6px;font-size:12.5px;width:132px}.cr-calc{color:var(--suave);font-style:italic}
+.cr-tab td{white-space:nowrap}.cr-tab .tc,.cr-tab .chip{white-space:nowrap}.cr-tab td:first-child{min-width:0}
+.cr-tab td:first-child,.cr-tab th:first-child{position:sticky;left:0;z-index:1;background:#fff}.cr-tab th:first-child{background:#F1F2EE}.cr-l.cr-atr td:first-child{background:#fef2f2}.cr-l:hover td:first-child{background:#fafaf8}
+.cr-tit{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.cr-tab .cr-d{width:112px;padding:3px 5px;font-size:12px}
+.cr-tab td:nth-child(2) .av,.cr-tab td:nth-child(2) span{flex-shrink:0}
+.cr-s{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;white-space:nowrap;font-weight:600}
+.cr-s.atraso{background:#fee2e2;color:#b91c1c}.cr-s.andamento{background:#dbeafe;color:#1d4ed8}.cr-s.planejado{background:#f1f5f9;color:#475569}.cr-s.concluido{background:#dcfce7;color:#15803d}.cr-s.semdatas{background:#fef3c7;color:#b45309}

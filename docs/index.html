@@ -143,6 +143,24 @@ details.conf .pop{right:0;top:34px;font-size:13px;padding:14px}
 .cap-card:hover{background:#f7f8f5}.cap-card .cod{color:var(--suave);font-size:12px;min-width:64px}.cap-card .tit{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cap-sub .dot,.cap-card .dot,.cap-b .dot{margin-right:6px}
 .cap-card .bd{font-size:12px;color:var(--suave);white-space:nowrap}.cap-card .per{font-size:12px;color:var(--suave);white-space:nowrap}
+
+/* ===== Cronograma ===== */
+.cr-tab{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.cr-tab th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--suave);text-align:left;padding:9px 7px;background:#F1F2EE;border-bottom:1px solid var(--borda);white-space:nowrap}
+.cr-tab td{padding:5px 7px;border-bottom:1px solid #eef0ec;vertical-align:middle}.cr-tab td:first-child{min-width:340px}
+.cr-n{text-align:right;white-space:nowrap;color:var(--suave)}
+.cr-l:hover{background:#fafaf8}.cr-l.cr-atr{background:#fef2f2}.cr-l.cr-atr:hover{background:#fee9e9}
+.cr-t{width:24px;min-width:24px;height:24px;padding:0;border:0;background:none;color:var(--suave)}
+.cr-cod{color:var(--suave);font-size:12px;white-space:nowrap}
+.cr-tit{border:0;background:none;padding:0;font:inherit;text-align:left;cursor:pointer;color:var(--texto)}.cr-tit:hover{text-decoration:underline}.cr-tit.neg{font-weight:700}
+.cr-d{padding:4px 6px;font-size:12.5px;width:132px}.cr-calc{color:var(--suave);font-style:italic}
+.cr-tab td{white-space:nowrap}.cr-tab .tc,.cr-tab .chip{white-space:nowrap}.cr-tab td:first-child{min-width:0}
+.cr-tab td:first-child,.cr-tab th:first-child{position:sticky;left:0;z-index:1;background:#fff}.cr-tab th:first-child{background:#F1F2EE}.cr-l.cr-atr td:first-child{background:#fef2f2}.cr-l:hover td:first-child{background:#fafaf8}
+.cr-tit{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.cr-tab .cr-d{width:112px;padding:3px 5px;font-size:12px}
+.cr-tab td:nth-child(2) .av,.cr-tab td:nth-child(2) span{flex-shrink:0}
+.cr-s{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;white-space:nowrap;font-weight:600}
+.cr-s.atraso{background:#fee2e2;color:#b91c1c}.cr-s.andamento{background:#dbeafe;color:#1d4ed8}.cr-s.planejado{background:#f1f5f9;color:#475569}.cr-s.concluido{background:#dcfce7;color:#15803d}.cr-s.semdatas{background:#fef3c7;color:#b45309}
 </style>
 </head>
 <body>
@@ -311,6 +329,138 @@ details.conf .pop{right:0;top:34px;font-size:13px;padding:14px}
   const Cap = { HORAS_DIA, periodos, calcular, pagina, acao, estado };
   if (typeof module !== "undefined" && module.exports) module.exports = Cap; else raiz.Cap = Cap;
 })(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>
+async function setCampos(id,campos){const it=item(id);if(!it)return{erro:'Card não encontrado'};for(const[k,v]of Object.entries(campos)){if(v==null||v==='')delete it.campos[k];else it.campos[k]=v}log(it,'alterou as datas no cronograma');salvar();return{}}
+"use strict";
+/* ===== Cronograma (tabela hierárquica das datas) =====
+   Usa as funções do app (S, U, spanDe, diasAtraso, contaAtrasos, pctG, filhosDe, cat, codigo, tchip, av, esc,
+   fmtData, hoje, diffI, pode, toast, render) e o adaptador `setCampos(id, {campo: valor})`.
+   Este mesmo arquivo roda no quadros-js e na demo. */
+
+const CR_SIT = { atraso: "Em atraso", andamento: "Em andamento", planejado: "Planejado", concluido: "Concluído", semdatas: "Sem datas" };
+const crTipoOrd = (t) => ["EPIC", "FEATURE", "USER_STORY", "TASK", "BUG"].indexOf(t);
+
+function crDiasUteis(a, b) {
+  let n = 0;
+  const d = new Date(a + "T00:00:00Z"), z = new Date(b + "T00:00:00Z");
+  for (; d <= z; d.setUTCDate(d.getUTCDate() + 1)) { const w = d.getUTCDay(); if (w && w < 6) n++; }
+  return n;
+}
+
+/** Situação do card: { k, txt }. */
+function crSit(it) {
+  const sp = spanDe(it), h = hoje(), pai = it.tipo === "EPIC" || it.tipo === "FEATURE";
+  const fechado = pai ? filhosDe(it.id).length > 0 && pctG(it) === 100 : cat(it) === "CONCLUIDO";
+  if (fechado) {
+    const ent = it.campos.f_conc;
+    if (!pai && ent && sp) { const d = diffI(sp.fim, ent); return d > 0 ? { k: "atraso", txt: `Entregue com ${d} d de atraso` } : { k: "concluido", txt: "Entregue no prazo" }; }
+    return { k: "concluido", txt: "Concluído" };
+  }
+  if (!sp) return { k: "semdatas", txt: "Sem datas" };
+  if (pai) { const n = contaAtrasos(it); if (n) return { k: "atraso", txt: `⚠ ${n} ${n === 1 ? "item" : "itens"} em atraso` }; }
+  else if (sp.fim < h) return { k: "atraso", txt: `⚠ ${diffI(sp.fim, h)} d de atraso` };
+  if (sp.ini > h) return { k: "planejado", txt: `Começa em ${diffI(h, sp.ini)} d` };
+  return { k: "andamento", txt: sp.fim === h ? "Entrega hoje" : `${diffI(h, sp.fim)} d restantes` };
+}
+
+const crCfg = () => (U.cr ||= { fech: new Set(), sit: "", resp: "" });
+
+function crArvore(b) {
+  const todos = S.items.filter((i) => i.boardId === b.id);
+  const filhos = (id) => todos.filter((i) => i.parent === id).sort((a, z) => crTipoOrd(a.tipo) - crTipoOrd(z.tipo) || a.num - z.num);
+  const raiz = todos.filter((i) => !i.parent).sort((a, z) => crTipoOrd(a.tipo) - crTipoOrd(z.tipo) || a.num - z.num);
+  return { raiz, filhos };
+}
+
+function crLinhas(b) {
+  const c = crCfg(), { raiz, filhos } = crArvore(b), filtrando = !!(c.sit || c.resp);
+  const ok = (it) => (!c.sit || crSit(it).k === c.sit) && (!c.resp || it.resp.includes(c.resp));
+  const rows = [];
+  // devolve true se o item ou algum descendente passa no filtro (os ascendentes de um achado ficam visíveis)
+  const visita = (it, n) => {
+    const fs = filhos(it.id), mark = rows.length;
+    rows.push({ it, n, tem: fs.length > 0 });
+    let achou = ok(it);
+    const aberto = filtrando || !c.fech.has(it.id);
+    for (const f of fs) { if (visita(f, n + 1)) achou = true; }
+    if (!aberto) rows.length = mark + 1; // recolhido: descarta as linhas dos filhos
+    if (!achou) rows.length = mark;
+    return achou;
+  };
+  raiz.forEach((r) => visita(r, 0));
+  return rows;
+}
+
+function cronogramaBar(b) {
+  const c = crCfg();
+  const todosAtr = S.items.filter((i) => i.boardId === b.id && !i.parent).reduce((t, e) => t + contaAtrasos(e), 0);
+  return `<div class="linha" style="margin-bottom:14px">
+    <select class="c" data-in="cr-sit" aria-label="Situação"><option value="">Situação: todas</option>${Object.entries(CR_SIT).map(([k, v]) => `<option value="${k}" ${c.sit === k ? "selected" : ""}>${v}</option>`).join("")}</select>
+    <select class="c" data-in="cr-resp" aria-label="Responsável"><option value="">Responsável: todos</option>${S.users.map((u) => `<option value="${u.id}" ${c.resp === u.id ? "selected" : ""}>${esc(u.nome)}</option>`).join("")}</select>
+    ${todosAtr ? `<span class="atrchip" role="status">⚠ ${todosAtr} ${todosAtr === 1 ? "item em atraso" : "itens em atraso"}</span>` : ""}
+    <span class="sp"></span><button class="btn" data-a="cr-exp">Expandir tudo</button><button class="btn" data-a="cr-col">Recolher tudo</button></div>`;
+}
+
+function cronograma(b) {
+  const c = crCfg(), rows = crLinhas(b), ed = pode("edit"), h = hoje();
+  const temCampo = (it, id) => camposDe(it.tipo, b).some((x) => x.id === id);
+  const dataCel = (it, campo, sp, pai) => {
+    const v = it.campos[campo] || "";
+    const calc = (it.tipo === "EPIC" || it.tipo === "FEATURE") && pai;
+    if (calc || !temCampo(it, campo)) {
+      const t = sp ? (campo === "f_ini" ? sp.ini : sp.fim) : "";
+      return `<span class="cr-calc" title="${calc ? "Calculado a partir dos itens filhos" : ""}">${t ? fmtData(t) : "—"}</span>`;
+    }
+    return `<input type="date" class="c cr-d" data-in="cr-data" data-id="${it.id}" data-campo="${campo}" value="${esc(v)}" ${ed ? "" : "disabled"} aria-label="${campo === "f_ini" ? "Data de início" : "Data fim"} de ${esc(it.titulo)}">`;
+  };
+  const corpo = rows.map(({ it, n, tem }) => {
+    const sp = spanDe(it), s = crSit(it), pai = tem && (it.tipo === "EPIC" || it.tipo === "FEATURE");
+    const comFilhosDatas = pai && filhosDe(it.id).some((f) => spanDe(f));
+    const aberto = !c.fech.has(it.id), neg = it.tipo === "EPIC" || it.tipo === "FEATURE";
+    const dur = sp ? crDiasUteis(sp.ini, sp.fim) : null, pc = pctG(it);
+    const col = S.boards.find((x) => x.id === it.boardId)?.colunas.find((x) => x.id === it.col);
+    return `<tr class="cr-l ${s.k === "atraso" && s.txt.startsWith("⚠") ? "cr-atr" : ""}">
+      <td><div class="linha" style="gap:6px;flex-wrap:nowrap;padding-left:${n * 20}px">${tem ? `<button class="btn s cr-t" data-a="cr-tg" data-id="${it.id}" aria-expanded="${aberto}" aria-label="${aberto ? "Recolher" : "Expandir"}">${aberto ? "▾" : "▸"}</button>` : '<span class="cr-t"></span>'}
+        ${tchip(it.tipo)}<span class="cr-cod">${codigo(it)}</span><button class="cr-tit ${neg ? "neg" : ""}" data-a="abrir" data-id="${it.id}" title="${esc(it.titulo)}">${esc(it.titulo)}</button></div></td>
+      <td>${it.resp.length ? avs(it.resp) : '<span class="cr-calc">—</span>'}</td>
+      <td><span class="chip">${esc(col?.nome || "")}</span></td>
+      <td>${dataCel(it, "f_ini", sp, comFilhosDatas)}</td><td>${dataCel(it, "f_ent", sp, comFilhosDatas)}</td>
+      <td class="cr-n">${dur != null ? dur + " d" : "—"}</td>
+      <td class="cr-n">${it.campos.f_conc ? fmtData(it.campos.f_conc) : "—"}</td>
+      <td><span class="cr-s ${s.k}">${esc(s.txt)}</span></td>
+      <td><span class="linha" style="gap:6px;flex-wrap:nowrap"><span class="bar" style="flex:1;min-width:50px" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pc}%"></i></span><span class="cr-n" style="width:34px">${pc}%</span></span></td></tr>`;
+  }).join("");
+  return `${cronogramaBar(b)}<div class="painel" style="overflow:auto"><table class="cr-tab"><caption style="position:absolute;left:-9999px">Cronograma do board</caption>
+    <thead><tr><th>Item</th><th>Responsável</th><th>Status</th><th>Início</th><th>Fim</th><th class="cr-n">Duração</th><th class="cr-n">Entrega</th><th>Situação</th><th>Progresso</th></tr></thead>
+    <tbody>${corpo || `<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--suave)">${c.sit || c.resp ? "Nenhum item com esse filtro." : "Este board ainda não tem cards."}</td></tr>`}</tbody></table></div>
+    <p style="font-size:12px;color:var(--suave)">Duração em dias úteis. Datas de Epics e Features são calculadas a partir dos itens filhos; nos demais, edite direto na tabela.</p>`;
+}
+
+/* eventos próprios da visão */
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-a^='cr-']"); if (!el) return;
+  const c = crCfg(), a = el.dataset.a;
+  if (a === "cr-tg") { c.fech.has(el.dataset.id) ? c.fech.delete(el.dataset.id) : c.fech.add(el.dataset.id); }
+  else if (a === "cr-exp") c.fech = new Set();
+  else if (a === "cr-col") c.fech = new Set(crLinhas(board()).filter((r) => r.tem).map((r) => r.it.id));
+  render();
+});
+document.addEventListener("change", async (e) => {
+  const el = e.target.closest("[data-in^='cr-']"); if (!el) return;
+  const c = crCfg(), k = el.dataset.in;
+  if (k === "cr-sit") { c.sit = el.value; render(); return; }
+  if (k === "cr-resp") { c.resp = el.value; render(); return; }
+  if (k === "cr-data") {
+    const it = item(el.dataset.id); if (!it) return;
+    const campo = el.dataset.campo, novo = el.value || "";
+    const ini = campo === "f_ini" ? novo : it.campos.f_ini || "", fim = campo === "f_ent" ? novo : it.campos.f_ent || "";
+    if (ini && fim && ini > fim) { toast("A data de início não pode ser depois da data fim."); render(); return; }
+    const r = await setCampos(it.id, { [campo]: novo || null });
+    if (!r || !r.erro) toast("Data atualizada.");
+    render();
+  }
+});
 </script>
 <script>
 "use strict";
@@ -583,13 +733,14 @@ function boardPage(){
   else if(v==='lista'){const l=S.items.filter(i=>i.boardId===b.id&&(!U.filtro.q||(i.titulo+codigo(i)).toLowerCase().includes(U.filtro.q.toLowerCase()))&&(!U.filtro.resp||i.resp.includes(U.filtro.resp))&&(!U.filtro.prio||i.campos.f_prio===U.filtro.prio));
     corpo=`<div class="painel" style="overflow:auto"><table><caption style="position:absolute;left:-9999px">Lista de cards</caption><thead><tr><th>ID</th><th>Tipo</th><th>Título</th><th>Pai</th><th>Status</th><th>Responsável</th><th>Campos</th></tr></thead><tbody>${l.map(i=>`<tr><td style="color:var(--suave)">${codigo(i)}</td><td>${tchip(i.tipo)}</td><td><button class="lk" style="font-weight:600;text-decoration:none" data-a="abrir" data-id="${i.id}">${esc(i.titulo)}</button></td><td style="color:var(--suave)">${esc(i.parent?item(i.parent)?.titulo:'—')}</td><td>${esc(col(b,i.col)?.nome)}</td><td>${avs(i.resp)}</td><td><div class="linha" style="gap:5px">${chipsDe(i,b)}</div></td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--suave)">Nenhum card encontrado.</td></tr>'}</tbody></table></div>`}
   else if(v==='gantt')corpo=gantt(b);
+  else if(v==='cronograma')corpo=cronograma(b);
   else corpo=backlog(b);
   return`${v!=='backlog'?`<div class="linha" style="margin-bottom:14px"><h1>${esc(b.nome)}</h1><span class="sp"></span>
    <div class="rel"><button class="btn" data-a="nivel" aria-haspopup="listbox" aria-expanded="${U.nivelOpen}" aria-label="Nível do board">${ic(n,20)} ${INFO[n].p} ▾</button>${U.nivelOpen?`<div class="pop" role="listbox"><div class="mini" style="padding:6px 10px;text-transform:uppercase;letter-spacing:.06em">Nível do board</div>${NIVEIS.map(([t,d])=>`<button role="option" aria-selected="${t===n}" class="${t===n?'on':''}" data-a="setnivel" data-id="${t}">${ic(t,28)}<span><b>${INFO[t].p}</b><br><small style="color:var(--suave)">${d}</small></span>${t===n?'<span style="margin-left:auto;color:var(--marca)">✓</span>':''}</button>`).join('')}<div class="mini" style="padding:8px 10px;border-top:1px solid var(--borda)">${ic('TASK')} ${ic('BUG')} Tasks e Bugs aparecem como filhos do card</div></div>`:''}</div>
-   <div class="tabs" role="tablist" aria-label="Visão"><button role="tab" aria-selected="${v==='board'}" class="${v==='board'?'on':''}" data-a="visao" data-id="board">Board</button><button role="tab" aria-selected="${v==='lista'}" class="${v==='lista'?'on':''}" data-a="visao" data-id="lista">Lista</button><button role="tab" aria-selected="${v==='gantt'}" class="${v==='gantt'?'on':''}" data-a="visao" data-id="gantt">Gantt</button></div>
+   <div class="tabs" role="tablist" aria-label="Visão"><button role="tab" aria-selected="${v==='board'}" class="${v==='board'?'on':''}" data-a="visao" data-id="board">Board</button><button role="tab" aria-selected="${v==='lista'}" class="${v==='lista'?'on':''}" data-a="visao" data-id="lista">Lista</button><button role="tab" aria-selected="${v==='gantt'}" class="${v==='gantt'?'on':''}" data-a="visao" data-id="gantt">Gantt</button><button role="tab" aria-selected="${v==='cronograma'}" class="${v==='cronograma'?'on':''}" data-a="visao" data-id="cronograma">Cronograma</button></div>
    <button class="btn" data-a="visao" data-id="backlog">Ver como backlog</button><button class="btn" data-a="config">⚙ Personalizar</button>
    <button class="btn p" data-a="novo" ${pode('edit')?'':'disabled'}>＋ Novo ${rot}</button></div>
-  ${v==='gantt'?ganttBar(b):''}<div class="linha" style="margin-bottom:16px;${v==='gantt'?'display:none':''}"><input class="c" id="fq" data-in="fq" placeholder="Buscar neste board…" aria-label="Buscar neste board" value="${esc(U.filtro.q)}">
+  ${v==='gantt'?ganttBar(b):''}<div class="linha" style="margin-bottom:16px;${v==='gantt'||v==='cronograma'?'display:none':''}"><input class="c" id="fq" data-in="fq" placeholder="Buscar neste board…" aria-label="Buscar neste board" value="${esc(U.filtro.q)}">
    <select class="c" data-in="fresp" aria-label="Responsável"><option value="">Responsável: todos</option>${S.users.map(u=>`<option value="${u.id}" ${U.filtro.resp===u.id?'selected':''}>${esc(u.nome)}</option>`).join('')}</select>
    <select class="c" data-in="fprio" aria-label="Prioridade"><option value="">Prioridade: todas</option>${prios.map(p=>`<option ${U.filtro.prio===p?'selected':''}>${p}</option>`).join('')}</select>
    <select class="c" data-in="fexp" aria-label="Mostrar filhos"><option value="1" ${S.ui.expand?'selected':''}>Mostrar filhos: expandidos</option><option value="0" ${S.ui.expand?'':'selected'}>Mostrar filhos: recolhidos</option></select>
