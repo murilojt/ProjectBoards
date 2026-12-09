@@ -61,10 +61,10 @@ const tiposAtivos = (l) => Object.fromEntries(l.map((t) => [t, { ativo: true, ob
 const CAMPOS_PADRAO = [
   { id: "f_prio", nome: "Prioridade", tipo: "LISTA", opcoes: ["Alta", "Média", "Baixa"], card: 1, tipos: tiposAtivos(TODOS) },
   { id: "f_pts", nome: "Story points", tipo: "NUMERO", card: 1, tipos: tiposAtivos(["USER_STORY", "TASK", "BUG"]) },
-  { id: "f_ini", nome: "Data de início", tipo: "DATA", card: 1, tipos: tiposAtivos(["EPIC", "FEATURE", "USER_STORY", "TASK"]) },
-  { id: "f_ent", nome: "Data fim", tipo: "DATA", card: 1, tipos: tiposAtivos(["EPIC", "FEATURE", "USER_STORY", "TASK"]) },
+  { id: "f_ini", nome: "Data de início", tipo: "DATA", card: 1, tipos: tiposAtivos(TODOS) },
+  { id: "f_ent", nome: "Data fim", tipo: "DATA", card: 1, tipos: tiposAtivos(TODOS) },
   // Data de entrega: preenchida automaticamente quando o card vai para uma coluna Concluído (editável)
-  { id: "f_conc", nome: "Data de entrega", tipo: "DATA", card: 1, tipos: tiposAtivos(["USER_STORY", "TASK"]) },
+  { id: "f_conc", nome: "Data de entrega", tipo: "DATA", card: 1, tipos: tiposAtivos(TODOS) },
 ];
 
 export function abrirBanco(arquivo = ":memory:") {
@@ -92,6 +92,13 @@ export function semear(db, { email, senha, nome = "Administrador" }) {
   db.prepare("UPDATE campos SET nome='Data de entrega' WHERE id='f_conc' AND nome='Data de conclusão'").run();
   // as datas do cronograma aparecem na face do card por padrão (cada board pode ocultá-las em Personalizar)
   db.prepare("UPDATE campos SET card=1 WHERE id IN ('f_ini','f_ent','f_conc') AND card=0 AND excluido_em IS NULL").run();
+  // as três datas do cronograma valem para todos os tipos de card (respeita quem já desativou: chaves existentes são preservadas)
+  for (const r of db.prepare("SELECT id,tipos FROM campos WHERE id IN ('f_ini','f_ent','f_conc')").all()) {
+    const t = JSON.parse(r.tipos);
+    let mudou = false;
+    for (const tp of TODOS) if (!t[tp]) { t[tp] = { ativo: true, obrig: false }; mudou = true; }
+    if (mudou) db.prepare("UPDATE campos SET tipos=? WHERE id=?").run(JSON.stringify(t), r.id);
+  }
   const ins = db.prepare("INSERT OR IGNORE INTO campos (id,nome,tipo,opcoes,expr,sistema,card,tipos,criado) VALUES (?,?,?,?,?,1,?,?,?)");
   for (const c of CAMPOS_PADRAO) ins.run(c.id, c.nome, c.tipo, c.opcoes ? JSON.stringify(c.opcoes) : null, null, c.card, JSON.stringify(c.tipos), t);
 }

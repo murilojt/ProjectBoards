@@ -187,13 +187,13 @@ test("modo sem login: abre direto como administrador", async () => {
   s2.close();
 });
 
-test("Data de entrega (automática): preenchida ao fechar, limpa ao reabrir, só em Task e User Story", async () => {
+test("Data de entrega (automática): preenchida ao fechar, limpa ao reabrir; vale para todos os tipos", async () => {
   const c = await admin();
   const hoje = new Date().toLocaleDateString("sv-SE");
   const est = (await c.req("GET", "/api/estado")).json.estado;
   const conc = est.campos.find((x) => x.id === "f_conc");
   assert.ok(conc && conc.sistema && conc.tipo === "DATA");
-  assert.deepEqual(Object.keys(conc.tipos).sort(), ["TASK", "USER_STORY"]);
+  assert.deepEqual(Object.keys(conc.tipos).sort(), ["BUG", "EPIC", "FEATURE", "TASK", "USER_STORY"]);
   const b = est.boards.find((x) => x.prefixo === "TST");
   const [aFazer, , , , feito] = b.colunas;
   const ep = (await c.req("POST", "/api/cards", { boardId: b.id, tipo: "EPIC", titulo: "Epic conc", col: aFazer.id })).json.id;
@@ -214,10 +214,9 @@ test("Data de entrega (automática): preenchida ao fechar, limpa ao reabrir, só
   // correção manual da data é permitida e não é sobrescrita ao mover dentro de colunas concluídas
   r = await c.req("PATCH", `/api/cards/${st}`, { campos: { f_conc: "2026-11-30" } });
   assert.equal(item(r.json, st).campos.f_conc, "2026-11-30");
-  // Epic e Feature não têm o campo (não se aplica) e nada é gravado ao fechar
+  // Epic e Feature também têm o campo
   r = await c.req("POST", `/api/cards/${ep}/mover`, { col: feito.id });
-  assert.equal(item(r.json, ep).campos.f_conc, undefined);
-  assert.equal((await c.req("PATCH", `/api/cards/${ep}`, { campos: { f_conc: "2026-11-30" } })).status, 400);
+  assert.equal(item(r.json, ep).campos.f_conc, hoje);
   // criar já em coluna Concluído também preenche
   r = await c.req("POST", "/api/cards", { boardId: b.id, tipo: "TASK", titulo: "Task nasce concluída", parent: st, col: feito.id });
   assert.equal(item((await c.req("GET", "/api/estado")).json, r.json.id).campos.f_conc, hoje);
