@@ -53,10 +53,10 @@ export function modelo(db, u, boardId) {
   const vazias = Array.from({ length: 195 }, (_, k) => [k + 6]); // IDs 6 a 200 já numerados, prontos para preencher
   const instr = [["Campo", "Tipo de dado / valores aceitos", "Aplica-se a", "Obrigatório em"]];
   instr.push(["ID", "Número de identificação da linha (já vem de 1 a 200). Serve só para outras linhas apontarem para ela na coluna \"Pai (ID)\". Linhas que só têm o ID preenchido são ignoradas.", "todos", "—"]);
-  instr.push(["Tipo *", `Epic, Feature, User Story, Task ou Bug`, "todos", "todos"]);
+  instr.push(["Tipo *", "Escolha na lista suspensa: Epic, Feature, User Story, Task ou Bug", "todos", "todos"]);
   instr.push(["Título *", "Texto até 200 caracteres", "todos", "todos"]);
   instr.push(["Pai (ID)", `Informe o número da coluna ID da linha do card pai (ex.: 3 = o card da linha com ID 3), em qualquer ordem. Para ligar a um card que já existe no sistema, digite o código dele (ex.: ${board.prefixo}-12). Epic não tem pai; Bug pode ficar sem pai.`, "Feature, User Story, Task, Bug", "—"]);
-  instr.push(["Status", `Coluna do board: ${colunas.join(", ")}. Vazio = ${st}.`, "todos", "—"]);
+  instr.push(["Status", `Escolha na lista suspensa uma coluna do board: ${colunas.join(", ")}. Vazio = ${st}.`, "todos", "—"]);
   instr.push(["Responsáveis", "Nome ou e-mail dos usuários, separados por ;", "todos", "—"]);
   instr.push(["Descrição", "Texto livre", "todos", "—"]);
   for (const c of campos) {
@@ -64,10 +64,18 @@ export function modelo(db, u, boardId) {
     const obrig = Object.entries(c.tipos).filter(([, t]) => t.ativo && t.obrig).map(([k]) => NOMES[k]);
     instr.push([c.nome, ROTULO_TIPO_DADO[c.tipo] + (c.opcoes ? `: ${c.opcoes.join(", ")}` : ""), ativos.join(", "), obrig.join(", ") || "—"]);
   }
-  instr.push([], ["Dicas", "Cada linha vira um card. Não altere os nomes das colunas. Colunas que você não usar podem ficar vazias ou ser removidas. A importação valida tudo antes: se houver erro em alguma linha, nada é criado e a tela mostra o que corrigir."]);
+  instr.push([], ["Dicas", "Cada linha vira um card. Não altere os nomes das colunas nem a aba Listas (ela alimenta as listas suspensas de Tipo, Status e campos do tipo Lista). Colunas que você não usar podem ficar vazias ou ser removidas. A importação valida tudo antes: se houver erro em alguma linha, nada é criado e a tela mostra o que corrigir."]);
+  // aba "Listas" alimenta as listas suspensas: Tipo, Status do board e campos do tipo Lista
+  const letra = (i) => { let t = ""; for (i++; i > 0; i = Math.floor((i - 1) / 26)) t = String.fromCharCode(65 + ((i - 1) % 26)) + t; return t; };
+  const listas = [{ titulo: "Tipo", valores: TIPOS.map((t) => NOMES[t]), colCards: "B" }, { titulo: "Status", valores: colunas, colCards: "E" }];
+  campos.forEach((c, k) => { if (c.tipo === "LISTA" && c.opcoes?.length) listas.push({ titulo: c.nome, valores: c.opcoes, colCards: letra(7 + k) }); });
+  const altura = Math.max(...listas.map((l) => l.valores.length));
+  const linhasListas = [listas.map((l) => l.titulo), ...Array.from({ length: altura }, (_, r) => listas.map((l) => l.valores[r] ?? ""))];
+  const validacoes = listas.map((l, k) => ({ sqref: `${l.colCards}2:${l.colCards}201`, formula: `Listas!$${letra(k)}$2:$${letra(k)}$${l.valores.length + 1}` }));
   return criarXlsx([
-    { nome: "Cards", larguras: [8, 14, 38, 12, 16, 20, 30, ...campos.map(() => 18)], linhas: [cab, ...exemplos, ...vazias] },
+    { nome: "Cards", larguras: [8, 14, 38, 12, 16, 20, 30, ...campos.map(() => 18)], linhas: [cab, ...exemplos, ...vazias], validacoes },
     { nome: "Instruções", larguras: [24, 70, 34, 26], linhas: instr },
+    { nome: "Listas", larguras: listas.map(() => 22), linhas: linhasListas },
   ]);
 }
 

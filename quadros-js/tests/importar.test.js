@@ -188,3 +188,14 @@ test("Pai (ID): erros claros para ID inexistente, repetido, circular, auto-refer
   assert.match(msgs, /Referência circular/);
   assert.match(msgs, /8:O pai \(ID 1, linha 2\) tem erro/);
 });
+
+test("o modelo traz listas suspensas (Tipo, Status e campos Lista) ligadas à aba Listas", async () => {
+  const { lerZip } = await import("../server/xlsx.js");
+  const arq = lerZip(modelo(db, admin, board.id));
+  const sheet = arq.get("xl/worksheets/sheet1.xml").toString("utf8");
+  assert.match(sheet, /sqref="B2:B201"[^>]*><formula1>Listas!\$A\$2:\$A\$6</);
+  assert.match(sheet, /sqref="E2:E201"[^>]*><formula1>Listas!\$B\$2:\$B\$6</);
+  assert.match(sheet, /type="list"/);
+  const l = arq.get("xl/worksheets/sheet3.xml").toString("utf8");
+  assert.ok(l.includes("User Story") && l.includes("Homologação"));
+});

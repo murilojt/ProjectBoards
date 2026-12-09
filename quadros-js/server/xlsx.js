@@ -98,7 +98,7 @@ export function lerPlanilha(buf) {
   return linhas;
 }
 
-/** Gera um .xlsx. planilhas: [{ nome, larguras:[n], linhas: [[valor...]] }]; a 1ª linha de cada planilha é o cabeçalho (negrito). */
+/** Gera um .xlsx. planilhas: [{ nome, larguras:[n], linhas: [[valor...]], validacoes?: [{ sqref, formula }] }]; a 1ª linha de cada planilha é o cabeçalho (negrito). */
 export function criarXlsx(planilhas) {
   const letra = (i) => { let s = ""; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s; };
   const arq = new Map();
@@ -113,8 +113,10 @@ export function criarXlsx(planilhas) {
       const ref = letra(c) + (r + 1), estilo = r === 0 ? ' s="1"' : "";
       return typeof v === "number" ? `<c r="${ref}"${estilo}><v>${v}</v></c>` : `<c r="${ref}"${estilo} t="inlineStr"><is><t xml:space="preserve">${escapar(v)}</t></is></c>`;
     }).join("")}</row>`).join("");
+    // listas suspensas: [{ sqref: "B2:B201", formula: "Listas!$A$2:$A$6" }]
+    const validacoes = p.validacoes?.length ? `<dataValidations count="${p.validacoes.length}">${p.validacoes.map((v) => `<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Valor inválido" error="Escolha um valor da lista." sqref="${v.sqref}"><formula1>${escapar(v.formula)}</formula1></dataValidation>`).join("")}</dataValidations>` : "";
     const cols = p.larguras ? `<cols>${p.larguras.map((w, k) => `<col min="${k + 1}" max="${k + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>` : "";
-    arq.set(`xl/worksheets/sheet${i + 1}.xml`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${linhas}</sheetData></worksheet>`);
+    arq.set(`xl/worksheets/sheet${i + 1}.xml`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${linhas}</sheetData>${validacoes}</worksheet>`);
   });
   return criarZip(arq);
 }
