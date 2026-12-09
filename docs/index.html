@@ -171,9 +171,9 @@ function seed(){
     {id:'f_prio',nome:'Prioridade',tipo:'LISTA',opcoes:['Alta','Média','Baixa'],sistema:true,card:true,tipos:Object.fromEntries(TIPOS.map(t=>[t,{ativo:true,obrig:false}]))},
     {id:'f_pts',nome:'Story points',tipo:'NUMERO',sistema:true,card:true,tipos:{USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false},BUG:{ativo:true,obrig:false}}},
     {id:'f_mod',nome:'Módulo SAP',tipo:'LISTA',opcoes:['FI','CO','MM','SD','PP','HCM','BASIS'],card:true,tipos:{FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},BUG:{ativo:true,obrig:false}}},
-    {id:'f_ini',nome:'Data de início',tipo:'DATA',sistema:true,card:false,tipos:{EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false}}},
-    {id:'f_ent',nome:'Data fim',tipo:'DATA',sistema:true,card:false,tipos:{EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false}}},
-    {id:'f_conc',nome:'Data de entrega',tipo:'DATA',sistema:true,card:false,tipos:{USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false}}},
+    {id:'f_ini',nome:'Data de início',tipo:'DATA',sistema:true,card:true,tipos:{EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false}}},
+    {id:'f_ent',nome:'Data fim',tipo:'DATA',sistema:true,card:true,tipos:{EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false}}},
+    {id:'f_conc',nome:'Data de entrega',tipo:'DATA',sistema:true,card:true,tipos:{USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false}}},
     {id:'f_amb',nome:'Ambiente',tipo:'LISTA',opcoes:['DEV','QAS','PRD'],card:true,tipos:{BUG:{ativo:true,obrig:true}}},
     {id:'f_prz',nome:'Prazo estourado',tipo:'FORMULA',expr:'[Data fim] < HOJE() E [Status] != "Concluído"',card:true,tipos:{FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false}}},
   ];
@@ -244,11 +244,15 @@ function seed(){
 /* ===== Estado ===== */
 let S;try{S=JSON.parse(localStorage.getItem(CHAVE))}catch{}
 if(!S||!S.boards)S=seed();
+(function migrarCardDatas(){ /* datas do cronograma passam a aparecer na face do card (uma única vez) */
+  if(S._datasNoCard)return;S._datasNoCard=true;
+  S.campos.forEach(c=>{if(c.id==='f_ini'||c.id==='f_ent')c.card=true});
+})();
 (function migrar(){ /* uma única vez, em estados salvos antes do campo "Data de entrega" automático */
   if(S.campos.some(c=>c.id==='f_conc'))return;
   const fe=S.campos.find(c=>c.id==='f_ent');if(fe&&fe.nome==='Data de entrega')fe.nome='Data fim';
   const i=S.campos.findIndex(c=>c.id==='f_ent');
-  S.campos.splice(i+1,0,{id:'f_conc',nome:'Data de entrega',tipo:'DATA',sistema:true,card:false,tipos:{USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false}}});
+  S.campos.splice(i+1,0,{id:'f_conc',nome:'Data de entrega',tipo:'DATA',sistema:true,card:true,tipos:{USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false}}});
   S.campos.forEach(c=>{if(c.tipo==='FORMULA'&&c.expr)c.expr=c.expr.replace('[Data de entrega]','[Data fim]')});
 })();
 const U={page:'board',nivelOpen:false,exp:{},dialog:null,card:null,filtro:{q:'',resp:'',prio:''},aba:'com',confirm:false,backAberto:null,drag:null,erro:''};
@@ -319,13 +323,14 @@ const tchip=t=>`<span class="tc" style="background:${INFO[t].c}18;color:${INFO[t
 const av=(id,s=24)=>{const u=usr(id);return u?`<span class="av" title="${esc(u.nome)}" aria-label="${esc(u.nome)}" style="background:${u.cor};width:${s}px;height:${s}px;font-size:${s*.4}px">${u.nome.split(' ').map(p=>p[0]).slice(0,2).join('')}</span>`:''};
 const avs=ids=>`<span style="display:flex;padding-left:6px">${ids.map(i=>av(i)).join('')}</span>`;
 
+const ROT_DATA={f_ini:'Início',f_ent:'Fim',f_conc:'Entrega'};
 function chipsDe(it,b){
   const out=[];const st=col(b,it.col)?.nome;
   for(const c of camposDe(it.tipo,b)){if(!visCard(b,c)||!visForm(b,c))continue;
     if(c.tipo==='FORMULA'){const r=formula(c.expr,n=>n==='Status'?st:(()=>{const f=S.campos.find(x=>x.nome===n);return f?it.campos[f.id]??null:null})());if(r===true)out.push(`<span class="chip alerta">${esc(c.nome)}</span>`);continue}
     const v=it.campos[c.id];if(v==null||v==='')continue;
     if(c.id==='f_prio')out.push(`<span class="chip ${v==='Alta'?'alta':v==='Média'?'media':'baixa'}">${esc(v)}</span>`);
-    else out.push(`<span class="chip">${esc(c.id==='f_pts'?v+' pts':c.tipo==='DATA'?fmtData(v):Array.isArray(v)?v.join(', '):v)}</span>`)}
+    else out.push(`<span class="chip">${esc(c.id==='f_pts'?v+' pts':ROT_DATA[c.id]?ROT_DATA[c.id]+' '+fmtData(v).slice(0,5):c.tipo==='DATA'?fmtData(v):Array.isArray(v)?v.join(', '):v)}</span>`)}
   return out.join('');
 }
 function cardHTML(it,b){

@@ -109,13 +109,14 @@ const tchip=t=>`<span class="tc" style="background:${INFO[t].c}18;color:${INFO[t
 const av=(id,s=24)=>{const u=usr(id);return u?`<span class="av" title="${esc(u.nome)}" aria-label="${esc(u.nome)}" style="background:${u.cor};width:${s}px;height:${s}px;font-size:${s*.4}px">${u.nome.split(' ').map(p=>p[0]).slice(0,2).join('')}</span>`:''};
 const avs=ids=>`<span style="display:flex;padding-left:6px">${ids.map(i=>av(i)).join('')}</span>`;
 
+const ROT_DATA={f_ini:'Início',f_ent:'Fim',f_conc:'Entrega'};
 function chipsDe(it,b){
   const out=[];const st=col(b,it.col)?.nome;
   for(const c of camposDe(it.tipo,b)){if(!visCard(b,c)||!visForm(b,c))continue;
     if(c.tipo==='FORMULA'){const r=formula(c.expr,n=>n==='Status'?st:(()=>{const f=S.campos.find(x=>x.nome===n);return f?it.campos[f.id]??null:null})());if(r===true)out.push(`<span class="chip alerta">${esc(c.nome)}</span>`);continue}
     const v=it.campos[c.id];if(v==null||v==='')continue;
     if(c.id==='f_prio')out.push(`<span class="chip ${v==='Alta'?'alta':v==='Média'?'media':'baixa'}">${esc(v)}</span>`);
-    else out.push(`<span class="chip">${esc(c.id==='f_pts'?v+' pts':c.tipo==='DATA'?fmtData(v):Array.isArray(v)?v.join(', '):v)}</span>`)}
+    else out.push(`<span class="chip">${esc(c.id==='f_pts'?v+' pts':ROT_DATA[c.id]?ROT_DATA[c.id]+' '+fmtData(v).slice(0,5):c.tipo==='DATA'?fmtData(v):Array.isArray(v)?v.join(', '):v)}</span>`)}
   return out.join('');
 }
 function cardHTML(it,b){
