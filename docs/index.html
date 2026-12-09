@@ -623,20 +623,21 @@ const XL={
 };
 const nrm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const TIPO_NOME={epic:'EPIC',feature:'FEATURE',userstory:'USER_STORY',us:'USER_STORY',historia:'USER_STORY',historiadeusuario:'USER_STORY',task:'TASK',tarefa:'TASK',bug:'BUG'};
-const COL_FIXAS={tipo:'tipo',titulo:'titulo',pai:'pai',status:'status',responsaveis:'resp',responsavel:'resp',descricao:'desc'};
+const COL_FIXAS={id:'id',paiid:'pai',idpai:'pai',tipo:'tipo',titulo:'titulo',pai:'pai',status:'status',responsaveis:'resp',responsavel:'resp',descricao:'desc'};
 const ROT_DADO={TEXTO_CURTO:'Texto curto',TEXTO_LONGO:'Texto longo',NUMERO:'Número',DATA:'Data (dd/mm/aaaa)',LISTA:'Lista',MULTISSELECAO:'Várias opções separadas por ;',USUARIO:'Nome do usuário',CHECKBOX:'Sim / Não',MOEDA:'Valor em R$',URL:'Link (http...)',FORMULA:'Calculado'};
 const impCampos=()=>S.campos.filter(c=>c.tipo!=='FORMULA'&&Object.values(c.tipos).some(t=>t.ativo));
 const brData=iso=>iso.split('-').reverse().join('/');
 function exVal(c){return({NUMERO:3,MOEDA:3,DATA:brData(hoje()),LISTA:c.opcoes?.[0]??'',MULTISSELECAO:c.opcoes?.[0]??'',CHECKBOX:'Sim',URL:'https://exemplo.com',USUARIO:S.users[0]?.nome??''})[c.tipo]??'Exemplo'}
 async function modeloXlsx(b){
   const cols=b.colunas.map(c=>c.nome),cp=impCampos().filter(c=>visForm(b,c)),st=cols[0]??'',eu=S.users[0]?.nome??'';
-  const cab=['Tipo *','Título *','Pai','Status','Responsáveis','Descrição',...cp.map(c=>Object.values(c.tipos).some(t=>t.ativo&&t.obrig)?`${c.nome} *`:c.nome)];
-  const lin=(tp,ti,pai,ex={})=>[INFO[tp].n,ti,pai,st,eu,ex.desc??'',...cp.map(c=>ex[c.id]!==undefined?ex[c.id]:(c.tipos[tp]?.obrig?exVal(c):''))];
-  const exs=[lin('EPIC','Exemplo: Migração para o novo ERP','',{desc:'Linhas de exemplo: apague-as antes de importar seus dados.',f_prio:'Alta',f_ini:brData(hoje())}),lin('FEATURE','Exemplo: Migração de dados mestres','Exemplo: Migração para o novo ERP',{f_prio:'Alta'}),lin('USER_STORY','Exemplo: Carga de materiais','Exemplo: Migração de dados mestres',{f_pts:5,f_prio:'Média'}),lin('TASK','Exemplo: Mapear campos obrigatórios','Exemplo: Carga de materiais',{f_pts:2}),lin('BUG','Exemplo: Unidade de medida divergente','Exemplo: Carga de materiais')];
-  const ins=[['Campo','Tipo de dado / valores aceitos','Aplica-se a','Obrigatório em'],['Tipo *','Epic, Feature, User Story, Task ou Bug','todos','todos'],['Título *','Texto até 200 caracteres','todos','todos'],['Pai',`Código de um card existente (ex.: ${b.prefixo}-1) ou o título de um card existente/de uma linha anterior desta planilha. Epic não tem pai; Bug pode ficar sem pai.`,'Feature, User Story, Task, Bug','—'],['Status',`Coluna do board: ${cols.join(', ')}. Vazio = ${st}.`,'todos','—'],['Responsáveis','Nome dos usuários, separados por ;','todos','—'],['Descrição','Texto livre','todos','—']];
+  const cab=['ID','Tipo *','Título *','Pai (ID)','Status','Responsáveis','Descrição',...cp.map(c=>Object.values(c.tipos).some(t=>t.ativo&&t.obrig)?`${c.nome} *`:c.nome)];
+  const lin=(id,tp,ti,pai,ex={})=>[id,INFO[tp].n,ti,pai,st,eu,ex.desc??'',...cp.map(c=>ex[c.id]!==undefined?ex[c.id]:(c.tipos[tp]?.obrig?exVal(c):''))];
+  const exs=[lin(1,'EPIC','Exemplo: Migração para o novo ERP','',{desc:'Linhas de exemplo: apague-as antes de importar seus dados.',f_prio:'Alta',f_ini:brData(hoje())}),lin(2,'FEATURE','Exemplo: Migração de dados mestres',1,{f_prio:'Alta'}),lin(3,'USER_STORY','Exemplo: Carga de materiais',2,{f_pts:5,f_prio:'Média'}),lin(4,'TASK','Exemplo: Mapear campos obrigatórios',3,{f_pts:2}),lin(5,'BUG','Exemplo: Unidade de medida divergente',3)];
+  const vazias=Array.from({length:195},(_,k)=>[k+6]); // IDs 6 a 200 já numerados
+  const ins=[['Campo','Tipo de dado / valores aceitos','Aplica-se a','Obrigatório em'],['ID','Número de identificação da linha (já vem de 1 a 200). Serve só para outras linhas apontarem para ela na coluna "Pai (ID)". Linhas que só têm o ID preenchido são ignoradas.','todos','—'],['Tipo *','Epic, Feature, User Story, Task ou Bug','todos','todos'],['Título *','Texto até 200 caracteres','todos','todos'],['Pai (ID)',`Informe o número da coluna ID da linha do card pai (ex.: 3 = o card da linha com ID 3), em qualquer ordem. Para ligar a um card que já existe no sistema, digite o código dele (ex.: ${b.prefixo}-12). Epic não tem pai; Bug pode ficar sem pai.`,'Feature, User Story, Task, Bug','—'],['Status',`Coluna do board: ${cols.join(', ')}. Vazio = ${st}.`,'todos','—'],['Responsáveis','Nome dos usuários, separados por ;','todos','—'],['Descrição','Texto livre','todos','—']];
   for(const c of cp){const at=TIPOS.filter(t=>c.tipos[t]?.ativo).map(t=>INFO[t].n),ob=TIPOS.filter(t=>c.tipos[t]?.ativo&&c.tipos[t].obrig).map(t=>INFO[t].n);ins.push([c.nome,ROT_DADO[c.tipo]+(c.opcoes?`: ${c.opcoes.join(', ')}`:''),at.join(', '),ob.join(', ')||'—'])}
   ins.push([],['Dicas','Cada linha vira um card. Não altere os nomes das colunas. Colunas que você não usar podem ficar vazias ou ser removidas. A importação valida tudo antes: se houver erro em alguma linha, nada é criado e a tela mostra o que corrigir.']);
-  return XL.criar([{nome:'Cards',larguras:[14,38,34,16,20,30,...cp.map(()=>18)],linhas:[cab,...exs]},{nome:'Instruções',larguras:[24,70,34,26],linhas:ins}]);
+  return XL.criar([{nome:'Cards',larguras:[8,14,38,12,16,20,30,...cp.map(()=>18)],linhas:[cab,...exs,...vazias]},{nome:'Instruções',larguras:[24,70,34,26],linhas:ins}]);
 }
 function impData(c){
   if(c.num){const n=Number(c.v);if(n>0&&n<80000)return new Date(Date.UTC(1899,11,30)+Math.floor(n)*864e5).toISOString().slice(0,10)}
@@ -666,41 +667,54 @@ async function importarXlsx(b,ab,simular){
     if(!ch){avisos.push(`Coluna "${r}" não corresponde a nenhum campo e foi ignorada.`);return}
     if(usados.has(ch)){avisos.push(`Coluna "${r}" repetida: só a primeira foi usada.`);return}usados.add(ch);mapa.push({i,ch,campo:fx?null:cp})});
   for(const f of['tipo','titulo'])if(!usados.has(f))return{falha:`A planilha precisa ter a coluna "${f==='tipo'?'Tipo':'Título'}".`};
-  const dados=linhas.slice(ci+1).filter(l=>l.c.some(c=>c&&c.v.trim()));
+  const idxId=mapa.find(m=>m.ch==='id')?.i;
+  const dados=linhas.slice(ci+1).filter(l=>l.c.some((c,i)=>c&&c.v.trim()&&i!==idxId));
   if(!dados.length)return{falha:'Nenhuma linha de dados encontrada abaixo do cabeçalho.'};
   if(dados.length>2000)return{falha:`A planilha tem ${dados.length} linhas; o máximo por importação é 2000.`};
   const erros=[],criados=[],novos=[];let prox=b.prox;
   const exist=S.items.filter(i=>i.boardId===b.id),porCod=new Map(exist.map(i=>[`${b.prefixo}-${i.num}`,i])),porTit=new Map(),novosTit=new Map();
   const idx=m=>i=>{const k=nrm(i.titulo);m.set(k,[...(m.get(k)||[]),i])};exist.forEach(idx(porTit));
-  for(const l of dados){
-    const cel=ch=>{const m=mapa.find(x=>x.ch===ch),c=m?l.c[m.i]:undefined;return c&&c.v.trim()!==''?c:null},falha=m=>erros.push({linha:l.n,mensagem:m});
+  const chId=v=>/^\d+(\.0+)?$/.test(String(v).trim())?String(Number(v)):String(v).trim().toLowerCase(),porId=new Map();
+  if(idxId!==undefined)for(const l of dados){const c=l.c[idxId];if(!c||!c.v.trim())continue;const k=chId(c.v);if(porId.has(k)){l.dup=true;erros.push({linha:l.n,mensagem:`ID ${k} repetido (já usado na linha ${porId.get(k).n}).`})}else porId.set(k,l)}
+  const memo=new Map(),curso=new Set();
+  const processar=l=>{if(memo.has(l))return memo.get(l);if(curso.has(l)){erros.push({linha:l.n,mensagem:'Referência circular nos IDs: um card não pode ser pai de si mesmo, direta ou indiretamente.'});return null}
+    curso.add(l);const r=executar(l);curso.delete(l);memo.set(l,r);return r};
+  const executar=l=>{
+    if(l.dup)return null;
+    const cel=ch=>{const m=mapa.find(x=>x.ch===ch),c=m?l.c[m.i]:undefined;return c&&c.v.trim()!==''?c:null},falha=m=>{erros.push({linha:l.n,mensagem:m});return null};
     const tc=cel('tipo'),tipo=tc?TIPO_NOME[nrm(tc.v)]:null;
-    if(!tipo){falha(tc?`Tipo "${tc.v.trim()}" inválido. Use: ${TIPOS.map(t=>INFO[t].n).join(', ')}.`:'Informe o tipo do card.');continue}
-    const titulo=cel('titulo')?.v.trim();if(!titulo){falha('Informe o título.');continue}
-    if(titulo.length>200){falha('O título deve ter até 200 caracteres.');continue}
+    if(!tipo)return falha(tc?`Tipo "${tc.v.trim()}" inválido. Use: ${TIPOS.map(t=>INFO[t].n).join(', ')}.`:'Informe o tipo do card.');
+    const titulo=cel('titulo')?.v.trim();if(!titulo)return falha('Informe o título.');
+    if(titulo.length>200)return falha('O título deve ter até 200 caracteres.');
     let pai=null;const pc=cel('pai');
-    if(pc){const ref=pc.v.trim();
-      if(/^[A-Za-z]+-\d+$/.test(ref)){pai=porCod.get(ref.toUpperCase())??null;if(!pai){falha(`Pai "${ref}" não encontrado neste board.`);continue}}
+    if(pc){const ref=pc.num?String(Number(pc.v)):pc.v.trim();
+      if(porId.has(chId(ref))||/^\d+(\.0+)?$/.test(ref)){
+        const pr=porId.get(chId(ref));
+        if(!pr)return falha(`Pai (ID ${chId(ref)}) não encontrado: não existe linha com esse ID na coluna ID.`);
+        if(pr===l)return falha('Uma linha não pode ser pai dela mesma.');
+        const rp=processar(pr);if(!rp)return falha(`O pai (ID ${chId(ref)}, linha ${pr.n}) tem erro; corrija-o primeiro.`);pai=rp}
+      else if(/^[A-Za-z]+-\d+$/.test(ref)){pai=porCod.get(ref.toUpperCase())??null;if(!pai)return falha(`Pai "${ref}" não encontrado neste board.`)}
       else{const f=m=>{const c=m.get(nrm(ref))||[],t=c.filter(x=>x.tipo===PAI[tipo]);return t.length?t:c},lista=f(novosTit).length?f(novosTit):f(porTit);
-        if(!lista.length){falha(`Pai "${ref}" não encontrado (use o código, ex.: ${b.prefixo}-1, ou o título exato).`);continue}
-        if(lista.length>1){falha(`Pai "${ref}" é ambíguo (há ${lista.length} cards com esse título). Use o código.`);continue}pai=lista[0]}
-      if(!PAI[tipo]){falha(`${INFO[tipo].n} não pode ter item pai.`);continue}
-      if(pai.tipo!==PAI[tipo]){falha(`${INFO[tipo].n} não pode ter ${INFO[pai.tipo].n} como pai.`);continue}}
+        if(!lista.length)return falha(`Pai "${ref}" não encontrado (use o ID da linha, o código ex.: ${b.prefixo}-1, ou o título exato).`);
+        if(lista.length>1)return falha(`Pai "${ref}" é ambíguo (há ${lista.length} cards com esse título). Use o ID ou o código.`);pai=lista[0]}
+      if(!PAI[tipo])return falha(`${INFO[tipo].n} não pode ter item pai.`);
+      if(pai.tipo!==PAI[tipo])return falha(`${INFO[tipo].n} não pode ter ${INFO[pai.tipo].n} como pai.`)}
     const sc=cel('status');let col=b.colunas[0].id;
-    if(sc){const c=b.colunas.find(x=>nrm(x.nome)===nrm(sc.v));if(!c){falha(`Status "${sc.v.trim()}" não existe neste board (${b.colunas.map(x=>x.nome).join(', ')}).`);continue}col=c.id}
-    const resp=[];let ok=true;const rc=cel('resp');
-    if(rc)for(const n of partir(rc.v)){const u=S.users.find(x=>nrm(x.nome)===nrm(n));if(!u){falha(`Responsável "${n}" não encontrado.`);ok=false;break}resp.push(u.id)}
-    if(!ok)continue;
+    if(sc){const c=b.colunas.find(x=>nrm(x.nome)===nrm(sc.v));if(!c)return falha(`Status "${sc.v.trim()}" não existe neste board (${b.colunas.map(x=>x.nome).join(', ')}).`);col=c.id}
+    const resp=[],rc=cel('resp');
+    if(rc)for(const n of partir(rc.v)){const u=S.users.find(x=>nrm(x.nome)===nrm(n));if(!u)return falha(`Responsável "${n}" não encontrado.`);resp.push(u.id)}
     const val={};
     for(const m of mapa){if(!m.campo)continue;const c=l.c[m.i];if(!c||c.v.trim()==='')continue;
-      if(!m.campo.tipos[tipo]?.ativo){falha(`O campo "${m.campo.nome}" não se aplica a ${INFO[tipo].n}. Deixe a célula vazia.`);ok=false;break}
-      try{const v=impConv(m.campo,c);if(!(m.campo.tipo==='CHECKBOX'&&v===false))val[m.campo.id]=v}catch(e){falha(`Campo "${m.campo.nome}": ${e.message}.`);ok=false;break}}
-    if(!ok)continue;
-    const e=validar(b,tipo,val,resp);if(e){falha(e);continue}
+      if(!m.campo.tipos[tipo]?.ativo)return falha(`O campo "${m.campo.nome}" não se aplica a ${INFO[tipo].n}. Deixe a célula vazia.`);
+      try{const v=impConv(m.campo,c);if(!(m.campo.tipo==='CHECKBOX'&&v===false))val[m.campo.id]=v}catch(e){return falha(`Campo "${m.campo.nome}": ${e.message}.`)}}
+    const e=validar(b,tipo,val,resp);if(e)return falha(e);
     const num=prox++,t=Date.now(),it={id:'i'+uid(),boardId:b.id,num,tipo,titulo,desc:(cel('desc')?.v.trim()||'').slice(0,20000),col,parent:pai?.id??null,resp,campos:val,ordem:S.items.length+novos.length,criado:t,atual:t,coms:[],hist:[{q:'u1',a:'criou o card (importação de planilha)',t}]};
     novos.push(it);porCod.set(`${b.prefixo}-${num}`,it);idx(porTit)(it);idx(novosTit)(it);
-    criados.push({linha:l.n,codigo:`${b.prefixo}-${num}`,tipo,titulo,pai:pc?.v.trim()??'',status:b.colunas.find(x=>x.id===col)?.nome});
-  }
+    criados.push({linha:l.n,codigo:`${b.prefixo}-${num}`,tipo,titulo,pai:pc?(pc.num?String(Number(pc.v)):pc.v.trim()):'',status:b.colunas.find(x=>x.id===col)?.nome});
+    return it;
+  };
+  for(const l of dados)processar(l);
+  criados.sort((x,y)=>x.linha-y.linha);erros.sort((x,y)=>x.linha-y.linha);
   const r={ok:!erros.length,total:dados.length,avisos,erros,linhas:criados};
   if(!simular&&r.ok){S.items.push(...novos);b.prox=prox}
   return r;
@@ -716,7 +730,7 @@ function importarPage(){
   const tbl=(cab,l)=>`<div class="painel" style="overflow:auto;max-height:340px;margin-top:8px"><table><thead><tr>${cab.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${l.join('')}</tbody></table></div>`;
   return`<h1 style="margin:0 0 4px">Importar cards por planilha</h1><p style="color:var(--suave);margin:0 0 16px">Cada linha da planilha Excel vira um card e cada coluna preenche um campo com o valor da célula.</p>
   <div class="painel" style="padding:18px;margin-bottom:14px"><label class="r" for="imp-b" style="margin-top:0">Board de destino</label><select class="c" id="imp-b" data-in="imp-board" style="min-width:260px">${S.boards.map(x=>`<option value="${x.id}" ${x.id===b.id?'selected':''}>${esc(x.nome)} (${esc(x.prefixo)})</option>`).join('')}</select></div>
-  <div class="painel" style="padding:18px;margin-bottom:14px"><h3 style="margin:0 0 6px">1. Baixe a planilha modelo</h3><p style="margin:0 0 10px;color:var(--suave)">O modelo já vem com as colunas dos campos atuais, linhas de exemplo (apague-as antes de importar) e uma aba <b>Instruções</b> com os valores aceitos. Em <b>Pai</b>, informe o código de um card existente (ex.: ${esc(b.prefixo)}-1) ou o título de um card/linha anterior.</p><button class="btn p" data-a="imp-modelo">⬇ Baixar planilha modelo (.xlsx)</button></div>
+  <div class="painel" style="padding:18px;margin-bottom:14px"><h3 style="margin:0 0 6px">1. Baixe a planilha modelo</h3><p style="margin:0 0 10px;color:var(--suave)">O modelo já vem com as colunas dos campos atuais, linhas de exemplo (apague-as antes de importar) e uma aba <b>Instruções</b> com os valores aceitos. A coluna <b>ID</b> já vem numerada de 1 a 200: em <b>Pai (ID)</b>, digite o número do ID da linha do card pai (em qualquer ordem) ou, para um card que já existe, o código dele (ex.: ${esc(b.prefixo)}-1).</p><button class="btn p" data-a="imp-modelo">⬇ Baixar planilha modelo (.xlsx)</button></div>
   <div class="painel" style="padding:18px"><h3 style="margin:0 0 6px">2. Envie a planilha preenchida</h3>
     <label class="btn" for="imp-arq" style="display:inline-block;cursor:pointer">📎 Escolher arquivo .xlsx</label><input type="file" id="imp-arq" data-in="imp-arq" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="position:absolute;opacity:0;width:1px;height:1px"><span style="margin-left:10px">${im.nome?esc(im.nome):'<span style="color:var(--suave)">nenhum arquivo selecionado</span>'}</span>
     ${im.busy?'<p role="status" style="color:var(--suave)">Processando…</p>':''}

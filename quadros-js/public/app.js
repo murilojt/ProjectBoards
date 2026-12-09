@@ -251,7 +251,7 @@ function importarPage(){
   </div>
   <div class="painel" style="padding:18px;margin-bottom:14px">
     <h3 style="margin:0 0 6px">1. Baixe a planilha modelo</h3>
-    <p style="margin:0 0 10px;color:var(--suave)">O modelo já vem com as colunas dos campos atuais do sistema, linhas de exemplo (apague-as antes de importar) e uma aba <b>Instruções</b> com os valores aceitos em cada campo. Em <b>Pai</b>, informe o código de um card existente (ex.: ${esc(b.prefixo)}-1) ou o título de um card/linha anterior.</p>
+    <p style="margin:0 0 10px;color:var(--suave)">O modelo já vem com as colunas dos campos atuais do sistema, linhas de exemplo (apague-as antes de importar) e uma aba <b>Instruções</b> com os valores aceitos em cada campo. A coluna <b>ID</b> já vem numerada de 1 a 200: em <b>Pai (ID)</b>, digite o número do ID da linha do card pai (em qualquer ordem) ou, para um card que já existe, o código dele (ex.: ${esc(b.prefixo)}-1).</p>
     <a class="btn p" href="/api/modelo-importacao?boardId=${encodeURIComponent(b.id)}" download style="text-decoration:none;display:inline-block">⬇ Baixar planilha modelo (.xlsx)</a>
   </div>
   <div class="painel" style="padding:18px">

@@ -7,7 +7,7 @@ import { criarXlsx, lerPlanilha } from "./xlsx.js";
 const MAX_LINHAS = 2000;
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const TIPO_POR_NOME = { epic: "EPIC", feature: "FEATURE", userstory: "USER_STORY", us: "USER_STORY", historia: "USER_STORY", historiadeusuario: "USER_STORY", task: "TASK", tarefa: "TASK", bug: "BUG" };
-const COLUNAS_FIXAS = { tipo: "tipo", titulo: "titulo", pai: "pai", status: "status", responsaveis: "resp", responsavel: "resp", descricao: "desc" };
+const COLUNAS_FIXAS = { id: "id", paiid: "pai", idpai: "pai", tipo: "tipo", titulo: "titulo", pai: "pai", status: "status", responsaveis: "resp", responsavel: "resp", descricao: "desc" };
 const ROTULO_TIPO_DADO = { TEXTO_CURTO: "Texto curto", TEXTO_LONGO: "Texto longo", NUMERO: "Número", DATA: "Data (dd/mm/aaaa)", LISTA: "Lista", MULTISSELECAO: "Várias opções separadas por ;", USUARIO: "Nome ou e-mail do usuário", CHECKBOX: "Sim / Não", MOEDA: "Valor em R$", URL: "Link (http...)", FORMULA: "Calculado" };
 
 const dataBR = (iso) => iso.split("-").reverse().join("/");
@@ -34,26 +34,28 @@ export function modelo(db, u, boardId) {
   const board = obterBoard(db, boardId);
   const colunas = db.prepare("SELECT nome FROM colunas WHERE board_id=? ORDER BY ordem").all(boardId).map((c) => c.nome);
   const campos = camposImportaveis(db).filter((c) => board.vis[c.id]?.form !== false);
-  const cab = ["Tipo *", "Título *", "Pai", "Status", "Responsáveis", "Descrição", ...campos.map((c) => (Object.values(c.tipos).some((t) => t.ativo && t.obrig) ? `${c.nome} *` : c.nome))];
+  const cab = ["ID", "Tipo *", "Título *", "Pai (ID)", "Status", "Responsáveis", "Descrição", ...campos.map((c) => (Object.values(c.tipos).some((t) => t.ativo && t.obrig) ? `${c.nome} *` : c.nome))];
   const st = colunas[0] ?? "";
-  const linha = (tipo, titulo, pai, extra = {}) => {
-    const r = [NOMES[tipo], titulo, pai, st, u.nome, extra.desc ?? "", ...campos.map((c) => {
+  const linha = (id, tipo, titulo, pai, extra = {}) => {
+    const r = [id, NOMES[tipo], titulo, pai, st, u.nome, extra.desc ?? "", ...campos.map((c) => {
       if (extra[c.id] !== undefined) return extra[c.id];
       return c.tipos?.[tipo]?.obrig ? exemploValor(c) : "";
     })];
     return r;
   };
   const exemplos = [
-    linha("EPIC", "Exemplo: Migração para o novo ERP", "", { desc: "Linhas de exemplo: apague-as antes de importar seus dados.", f_prio: "Alta", f_ini: dataBR(hojeIso()) }),
-    linha("FEATURE", "Exemplo: Migração de dados mestres", "Exemplo: Migração para o novo ERP", { f_prio: "Alta" }),
-    linha("USER_STORY", "Exemplo: Carga de materiais", "Exemplo: Migração de dados mestres", { f_pts: 5, f_prio: "Média" }),
-    linha("TASK", "Exemplo: Mapear campos obrigatórios", "Exemplo: Carga de materiais", { f_pts: 2 }),
-    linha("BUG", "Exemplo: Unidade de medida divergente", "Exemplo: Carga de materiais"),
+    linha(1, "EPIC", "Exemplo: Migração para o novo ERP", "", { desc: "Linhas de exemplo: apague-as antes de importar seus dados.", f_prio: "Alta", f_ini: dataBR(hojeIso()) }),
+    linha(2, "FEATURE", "Exemplo: Migração de dados mestres", 1, { f_prio: "Alta" }),
+    linha(3, "USER_STORY", "Exemplo: Carga de materiais", 2, { f_pts: 5, f_prio: "Média" }),
+    linha(4, "TASK", "Exemplo: Mapear campos obrigatórios", 3, { f_pts: 2 }),
+    linha(5, "BUG", "Exemplo: Unidade de medida divergente", 3),
   ];
+  const vazias = Array.from({ length: 195 }, (_, k) => [k + 6]); // IDs 6 a 200 já numerados, prontos para preencher
   const instr = [["Campo", "Tipo de dado / valores aceitos", "Aplica-se a", "Obrigatório em"]];
+  instr.push(["ID", "Número de identificação da linha (já vem de 1 a 200). Serve só para outras linhas apontarem para ela na coluna \"Pai (ID)\". Linhas que só têm o ID preenchido são ignoradas.", "todos", "—"]);
   instr.push(["Tipo *", `Epic, Feature, User Story, Task ou Bug`, "todos", "todos"]);
   instr.push(["Título *", "Texto até 200 caracteres", "todos", "todos"]);
-  instr.push(["Pai", `Código de um card existente (ex.: ${board.prefixo}-1) ou o título de um card existente/de uma linha anterior desta planilha. Epic não tem pai; Bug pode ficar sem pai.`, "Feature, User Story, Task, Bug", "—"]);
+  instr.push(["Pai (ID)", `Informe o número da coluna ID da linha do card pai (ex.: 3 = o card da linha com ID 3), em qualquer ordem. Para ligar a um card que já existe no sistema, digite o código dele (ex.: ${board.prefixo}-12). Epic não tem pai; Bug pode ficar sem pai.`, "Feature, User Story, Task, Bug", "—"]);
   instr.push(["Status", `Coluna do board: ${colunas.join(", ")}. Vazio = ${st}.`, "todos", "—"]);
   instr.push(["Responsáveis", "Nome ou e-mail dos usuários, separados por ;", "todos", "—"]);
   instr.push(["Descrição", "Texto livre", "todos", "—"]);
@@ -64,7 +66,7 @@ export function modelo(db, u, boardId) {
   }
   instr.push([], ["Dicas", "Cada linha vira um card. Não altere os nomes das colunas. Colunas que você não usar podem ficar vazias ou ser removidas. A importação valida tudo antes: se houver erro em alguma linha, nada é criado e a tela mostra o que corrigir."]);
   return criarXlsx([
-    { nome: "Cards", larguras: [14, 38, 34, 16, 20, 30, ...campos.map(() => 18)], linhas: [cab, ...exemplos] },
+    { nome: "Cards", larguras: [8, 14, 38, 12, 16, 20, 30, ...campos.map(() => 18)], linhas: [cab, ...exemplos, ...vazias] },
     { nome: "Instruções", larguras: [24, 70, 34, 26], linhas: instr },
   ]);
 }
@@ -147,7 +149,9 @@ export function importar(db, u, boardId, buffer, { simular = false } = {}) {
     mapa.push({ i, chave, campo: fixa ? null : campo });
   }
   for (const f of ["tipo", "titulo"]) if (!usados.has(f)) throw new ErroRegra(`A planilha precisa ter a coluna "${f === "tipo" ? "Tipo" : "Título"}".`);
-  const dados = linhas.slice(cabIdx + 1).filter((l) => l.c.some((c) => c && c.v.trim()));
+  const idxId = mapa.find((m) => m.chave === "id")?.i;
+  // a coluna ID já vem numerada no modelo: linhas que só têm o ID são consideradas vazias
+  const dados = linhas.slice(cabIdx + 1).filter((l) => l.c.some((c, i) => c && c.v.trim() && i !== idxId));
   if (!dados.length) throw new ErroRegra("Nenhuma linha de dados encontrada abaixo do cabeçalho.");
   if (dados.length > MAX_LINHAS) throw new ErroRegra(`A planilha tem ${dados.length} linhas; o máximo por importação é ${MAX_LINHAS}.`);
 
@@ -160,28 +164,54 @@ export function importar(db, u, boardId, buffer, { simular = false } = {}) {
     const indexar = (m) => (i) => { const k = norm(i.titulo); m.set(k, [...(m.get(k) ?? []), i]); };
     existentes.forEach(indexar(porTitulo));
 
-    for (const l of dados) {
+    // ID da linha -> linha (permite que o "Pai (ID)" aponte para qualquer linha, em qualquer ordem)
+    const chaveId = (v) => (/^\d+(\.0+)?$/.test(String(v).trim()) ? String(Number(v)) : String(v).trim().toLowerCase());
+    const porId = new Map();
+    if (idxId !== undefined) for (const l of dados) {
+      const c = l.c[idxId];
+      if (!c || !c.v.trim()) continue;
+      const k = chaveId(c.v);
+      if (porId.has(k)) { l.dup = true; erros.push({ linha: l.n, mensagem: `ID ${k} repetido (já usado na linha ${porId.get(k).n}).` }); } else porId.set(k, l);
+    }
+    const memo = new Map(), emCurso = new Set();
+    const processar = (l) => {
+      if (memo.has(l)) return memo.get(l);
+      if (emCurso.has(l)) { erros.push({ linha: l.n, mensagem: "Referência circular nos IDs: um card não pode ser pai de si mesmo, direta ou indiretamente." }); return null; }
+      emCurso.add(l);
+      const r = executar(l);
+      emCurso.delete(l); memo.set(l, r);
+      return r;
+    };
+    const executar = (l) => {
+      if (l.dup) return null;
       const cel = (chave) => { const m = mapa.find((x) => x.chave === chave); const c = m ? l.c[m.i] : undefined; return c && c.v.trim() !== "" ? c : null; };
       const falha = (msg) => erros.push({ linha: l.n, mensagem: msg });
       try {
         const tc = cel("tipo");
         const tipo = tc ? TIPO_POR_NOME[norm(tc.v)] : null;
-        if (!tipo) { falha(tc ? `Tipo "${tc.v.trim()}" inválido. Use: ${TIPOS.map((t) => NOMES[t]).join(", ")}.` : "Informe o tipo do card."); continue; }
+        if (!tipo) { falha(tc ? `Tipo "${tc.v.trim()}" inválido. Use: ${TIPOS.map((t) => NOMES[t]).join(", ")}.` : "Informe o tipo do card."); return null; }
         const titulo = cel("titulo")?.v.trim();
-        if (!titulo) { falha("Informe o título."); continue; }
+        if (!titulo) { falha("Informe o título."); return null; }
 
         let parent = null;
         const pc = cel("pai");
         if (pc) {
-          const ref = pc.v.trim();
-          if (/^[A-Za-z]+-\d+$/.test(ref)) {
+          const ref = pc.num ? String(Number(pc.v)) : pc.v.trim();
+          if (porId.has(chaveId(ref)) || /^\d+(\.0+)?$/.test(ref)) { // ID da planilha tem precedência sobre código/título
+            const pr = porId.get(chaveId(ref));
+            if (!pr) { falha(`Pai (ID ${chaveId(ref)}) não encontrado: não existe linha com esse ID na coluna ID.`); return null; }
+            if (pr === l) { falha("Uma linha não pode ser pai dela mesma."); return null; }
+            const rp = processar(pr);
+            if (!rp) { falha(`O pai (ID ${chaveId(ref)}, linha ${pr.n}) tem erro; corrija-o primeiro.`); return null; }
+            parent = rp.id;
+          } else if (/^[A-Za-z]+-\d+$/.test(ref)) {
             parent = porCodigo.get(ref.toUpperCase())?.id ?? null;
-            if (!parent) { falha(`Pai "${ref}" não encontrado neste board.`); continue; }
+            if (!parent) { falha(`Pai "${ref}" não encontrado neste board.`); return null; }
           } else {
             const tipoCerto = (m) => { const c = m.get(norm(ref)) ?? []; const t = c.filter((x) => x.tipo === PAI[tipo]); return t.length ? t : c; };
             const lista = tipoCerto(novosPorTitulo).length ? tipoCerto(novosPorTitulo) : tipoCerto(porTitulo);
-            if (!lista.length) { falha(`Pai "${ref}" não encontrado (use o código, ex.: ${board.prefixo}-1, ou o título exato).`); continue; }
-            if (lista.length > 1) { falha(`Pai "${ref}" é ambíguo (há ${lista.length} cards com esse título). Use o código.`); continue; }
+            if (!lista.length) { falha(`Pai "${ref}" não encontrado (use o código, ex.: ${board.prefixo}-1, ou o título exato).`); return null; }
+            if (lista.length > 1) { falha(`Pai "${ref}" é ambíguo (há ${lista.length} cards com esse título). Use o código.`); return null; }
             parent = lista[0].id;
           }
         }
@@ -190,7 +220,7 @@ export function importar(db, u, boardId, buffer, { simular = false } = {}) {
         let col = colunasBoard[0]?.id;
         if (sc) {
           const c = colunasBoard.find((x) => norm(x.nome) === norm(sc.v));
-          if (!c) { falha(`Status "${sc.v.trim()}" não existe neste board (${colunasBoard.map((x) => x.nome).join(", ")}).`); continue; }
+          if (!c) { falha(`Status "${sc.v.trim()}" não existe neste board (${colunasBoard.map((x) => x.nome).join(", ")}).`); return null; }
           col = c.id;
         }
 
@@ -202,7 +232,7 @@ export function importar(db, u, boardId, buffer, { simular = false } = {}) {
           if (!us) { falha(`Responsável "${nome}" não encontrado.`); respOk = false; break; }
           resp.push(us.id);
         }
-        if (!respOk) continue;
+        if (!respOk) return null;
 
         const valores = {};
         let campoOk = true;
@@ -214,7 +244,7 @@ export function importar(db, u, boardId, buffer, { simular = false } = {}) {
           try { valores[m.campo.id] = converter(m.campo, c, usuarios); }
           catch (e) { falha(`Campo "${m.campo.nome}": ${e.message}.`); campoOk = false; break; }
         }
-        if (!campoOk) continue;
+        if (!campoOk) return null;
 
         const id = criarCardSemTransacao(db, u, { boardId, tipo, titulo, parent, col, resp, campos: valores });
         const desc = cel("desc")?.v.trim();
@@ -222,11 +252,16 @@ export function importar(db, u, boardId, buffer, { simular = false } = {}) {
         const num = db.prepare("SELECT num FROM itens WHERE id=?").get(id).num;
         const novo = { id, num, tipo, titulo };
         porCodigo.set(`${board.prefixo}-${num}`, novo); indexar(porTitulo)(novo); indexar(novosPorTitulo)(novo);
-        criados.push({ linha: l.n, codigo: `${board.prefixo}-${num}`, tipo, titulo, pai: pc?.v.trim() ?? "", status: colunasBoard.find((x) => x.id === col)?.nome });
+        criados.push({ linha: l.n, codigo: `${board.prefixo}-${num}`, tipo, titulo, pai: pc ? (pc.num ? String(Number(pc.v)) : pc.v.trim()) : "", status: colunasBoard.find((x) => x.id === col)?.nome });
+        return novo;
       } catch (e) {
-        if (e instanceof ErroRegra) falha(e.message); else throw e;
+        if (e instanceof ErroRegra) { falha(e.message); return null; }
+        throw e;
       }
-    }
+    };
+    for (const l of dados) processar(l);
+    criados.sort((x, y) => x.linha - y.linha);
+    erros.sort((x, y) => x.linha - y.linha);
     if (simular || erros.length) db.exec("ROLLBACK"); else db.exec("COMMIT");
   } catch (e) { try { db.exec("ROLLBACK"); } catch {} throw e; }
   return { ok: erros.length === 0, simulacao: simular || erros.length > 0, total: dados.length, avisos, erros, linhas: criados };

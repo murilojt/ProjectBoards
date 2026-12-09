@@ -31,10 +31,12 @@ test("xlsx: escreve e lê de volta (acentos, números e texto)", () => {
   assert.deepEqual(l[1].c[1], { v: "42", num: true });
 });
 
-test("a planilha modelo é importável como está: 5 cards com hierarquia por título", () => {
+test("a planilha modelo é importável como está: 5 cards ligados por ID; IDs 6 a 200 já vêm numerados e são ignorados", () => {
   const arq = modelo(db, admin, board.id);
   const cab = lerPlanilha(arq)[0].c.map((c) => c.v);
-  assert.deepEqual(cab.slice(0, 6), ["Tipo *", "Título *", "Pai", "Status", "Responsáveis", "Descrição"]);
+  assert.deepEqual(cab.slice(0, 7), ["ID", "Tipo *", "Título *", "Pai (ID)", "Status", "Responsáveis", "Descrição"]);
+  const ids = lerPlanilha(arq).slice(1).map((l) => l.c[0].v);
+  assert.equal(ids.length, 200); assert.equal(ids[0], "1"); assert.equal(ids[199], "200");
   assert.ok(cab.includes("Ambiente *") && cab.includes("Prioridade") && cab.includes("Data de entrega"));
   const antes = contar();
   const sim = importar(db, admin, board.id, arq, { simular: true });
@@ -143,4 +145,46 @@ test("rotas HTTP: download do modelo e importação binária exigem cabeçalho d
     const real = await (await fetch(`${base}/api/importar?boardId=${board.id}`, { method: "POST", headers: { "X-Requested-With": "quadros" }, body: corpo })).json();
     assert.equal(real.ok, true); assert.equal(contar(), antes + 5); assert.ok(real.estado.items.length >= antes + 5);
   } finally { srv.close(); }
+});
+
+test("Pai (ID): referência por número, em qualquer ordem (inclusive para baixo), com código existente e IDs ignorados quando sozinhos", () => {
+  const cab = ["ID", "Tipo", "Título", "Pai (ID)"];
+  const antes = contar();
+  // a Task (ID 1) aponta para uma Story que aparece depois (ID 2), que aponta para a Feature (ID 3), que aponta para o Epic (ID 4)
+  const r = importar(db, admin, board.id, planilha([cab,
+    [1, "Task", "T por ID", 2], [2, "User Story", "S por ID", 3], [3, "Feature", "F por ID", 4], [4, "Epic", "E por ID", ""],
+    [5], [6], [7, "", "", ""]]));
+  assert.equal(r.ok, true, JSON.stringify(r.erros));
+  assert.equal(r.total, 4, "linhas só com ID são ignoradas");
+  assert.equal(contar(), antes + 4);
+  const est = sv.estado(db, admin), por = (t) => est.items.find((i) => i.titulo === t);
+  assert.equal(por("T por ID").parent, por("S por ID").id);
+  assert.equal(por("S por ID").parent, por("F por ID").id);
+  assert.equal(por("F por ID").parent, por("E por ID").id);
+  // pai existente por código (texto) misturado com ID numérico, IDs como texto
+  const cod = `SAP-${por("E por ID").num}`;
+  const r2 = importar(db, admin, board.id, planilha([cab, ["a", "Feature", "F2 sob existente", cod], ["b", "User Story", "S2", "a"]]));
+  assert.equal(r2.ok, true, JSON.stringify(r2.erros));
+});
+
+test("Pai (ID): erros claros para ID inexistente, repetido, circular, auto-referência e pai com erro", () => {
+  const cab = ["ID", "Tipo", "Título", "Pai (ID)"];
+  const antes = contar();
+  const r = importar(db, admin, board.id, planilha([cab,
+    [1, "Feature", "A", 99],            // linha 2: ID 99 não existe
+    [2, "Epic", "B", ""],               // linha 3: ok
+    [2, "Epic", "C", ""],               // linha 4: ID repetido
+    [3, "Feature", "D", 3],             // linha 5: pai de si mesmo
+    [4, "Feature", "E", 5],             // linha 6: ciclo 4 <-> 5
+    [5, "Feature", "F", 4],             // linha 7
+    [6, "User Story", "G", 1],          // linha 8: pai (ID 1) tem erro
+  ]));
+  assert.equal(r.ok, false);
+  assert.equal(contar(), antes);
+  const msgs = r.erros.map((e) => `${e.linha}:${e.mensagem}`).join("\n");
+  assert.match(msgs, /2:Pai \(ID 99\) não encontrado/);
+  assert.match(msgs, /4:ID 2 repetido \(já usado na linha 3\)/);
+  assert.match(msgs, /5:Uma linha não pode ser pai dela mesma/);
+  assert.match(msgs, /Referência circular/);
+  assert.match(msgs, /8:O pai \(ID 1, linha 2\) tem erro/);
 });
