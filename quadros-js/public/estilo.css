@@ -105,3 +105,33 @@ details.conf .pop{right:0;top:34px;font-size:13px;padding:14px}
 .atrchip{background:#DC2626;color:#fff;border-radius:99px;padding:3px 10px;font-weight:700;font-size:12px}
 .badge{background:#DC2626;color:#fff;border-radius:6px;padding:0 6px;font-size:11px;font-weight:700}
 @media print{aside.lat{display:none}}
+/* ===== Capacity ===== */
+.cap-pg{padding:22px 28px;max-width:1400px}.cap-h{font-size:20px;margin:0 0 4px}.cap-sub0{color:var(--suave);font-size:12.5px;margin:0 0 14px;max-width:900px}
+.cap-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.cap-seg{display:flex;border:1px solid var(--borda);border-radius:8px;overflow:hidden;background:#fff;align-items:center}
+.cap-seg button{border:0;background:none;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}.cap-seg button.on{background:var(--marca);color:#fff}.cap-seg button:hover:not(.on){background:#f1f5f9}
+.cap-per{padding:0 8px;font-size:13px;white-space:nowrap}
+.cap-bs{display:flex;gap:6px;flex-wrap:wrap}.cap-b{border:1px solid var(--borda);background:#fff;border-radius:99px;padding:4px 11px;font:inherit;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}.cap-b.off{opacity:.45;text-decoration:line-through}
+.cap-ck{font-size:13px;display:flex;gap:6px;align-items:center;margin-left:auto}
+.cap-chips{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}.cap-chip{background:#fff;border:1px solid var(--borda);border-radius:10px;padding:10px 14px;min-width:170px}
+.cap-chip b{display:block;font-size:19px}.cap-chip small{color:var(--suave)}.cap-chip.red{border-color:#fca5a5;background:#fef2f2}.cap-chip.red b{color:#b91c1c}
+.cap-wrap{overflow:auto}.cap-tab{width:100%;border-collapse:separate;border-spacing:0}
+.cap-tab th{font-size:11px;text-transform:uppercase;color:var(--suave);padding:9px 8px;text-align:center;background:#F1F2EE;border-bottom:1px solid var(--borda);white-space:nowrap}
+.cap-tab th small{text-transform:none;font-weight:400}.cap-tab th.atual{box-shadow:inset 0 -3px 0 var(--marca);color:var(--marca)}
+.cap-tab th:first-child,.cap-tab td:first-child{text-align:left;padding-left:14px;min-width:200px}
+.cap-tab td{padding:7px 6px;border-bottom:1px solid #eef0ec;text-align:center;vertical-align:middle}
+.cap-pessoa{border:0;background:none;font:inherit;display:flex;align-items:center;gap:8px;cursor:pointer;padding:0}
+.cap-cel{display:block;width:100%;min-width:84px;border:0;border-radius:8px;padding:6px 4px;font:inherit;cursor:pointer;position:relative}
+.cap-cel b{font-size:12.5px}.cap-cel:disabled{cursor:default}.cap-cel.sel{outline:2px solid var(--marca)}
+.cap-cel.ok{background:#dcfce7}.cap-cel.mid{background:#fef9c3}.cap-cel.hi{background:#fee2e2;outline:2px solid #ef4444}.cap-cel.vz{background:#f3f4f1;color:#9ca3af}
+.cap-tag{display:block;font-size:10px;color:#b91c1c;font-weight:700}
+.cap-stk{display:flex;height:5px;border-radius:3px;overflow:hidden;margin-top:4px;background:#fff8}.cap-stk i{display:block}
+.cap-sub td{background:#fafaf8;font-size:12.5px;color:#475569;border-bottom:1px dashed #e8e8e3}.cap-sub td:first-child{padding-left:50px}
+.cap-leg{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0;font-size:12.5px;color:var(--suave)}.cap-leg .ok,.cap-leg .mid,.cap-leg .hi{padding:1px 9px;border-radius:99px;color:#334155}
+.cap-leg .ok{background:#dcfce7}.cap-leg .mid{background:#fef9c3}.cap-leg .hi{background:#fee2e2}
+.cap-det,.cap-fora{margin-top:12px;overflow:hidden}.cap-det>.linha{padding:11px 14px;border-bottom:1px solid var(--borda)}
+.cap-fora summary{padding:11px 14px;cursor:pointer;color:#B45309;font-weight:600}
+.cap-card{display:flex;align-items:center;gap:10px;width:100%;border:0;border-top:1px solid #eef0ec;background:none;padding:8px 14px;font:inherit;text-align:left;cursor:pointer}
+.cap-card:hover{background:#f7f8f5}.cap-card .cod{color:var(--suave);font-size:12px;min-width:64px}.cap-card .tit{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cap-sub .dot,.cap-card .dot,.cap-b .dot{margin-right:6px}
+.cap-card .bd{font-size:12px;color:var(--suave);white-space:nowrap}.cap-card .per{font-size:12px;color:var(--suave);white-space:nowrap}

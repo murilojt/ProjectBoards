@@ -145,6 +145,7 @@ function sidebar(){
   <h4>Boards</h4>${S.boards.map(b=>`<button class="item ${U.page==='board'&&b.id===S.ui.boardId?'ativo':''}" data-a="board" data-id="${b.id}"><span class="dot" style="background:${b.cor}"></span>${esc(b.nome)}</button>`).join('')}
   ${pode('admin')?'<button class="item" style="color:#94a3b8" data-a="nboard">＋ Novo board</button>':''}
   <h4>Administração</h4><button class="item ${U.page==='campos'?'ativo':''}" data-a="campos">☰ Campos personalizados</button>
+  <button class="item ${U.page==='capacity'?'ativo':''}" data-a="capacity">▤ Capacity</button>
   ${pode('edit')?`<button class="item ${U.page==='importar'?'ativo':''}" data-a="importar">⇪ Importar cards</button>`:''}
   ${pode('admin')?`<button class="item ${U.page==='usuarios'?'ativo':''}" data-a="usuarios">👥 Usuários</button>`:''}</nav>
   <div class="rodape"><div style="color:#E5E7EB;font-weight:600">${esc(S.eu.nome)}</div><div style="margin-bottom:8px">${PAPEIS[S.eu.papel]}</div>
@@ -152,7 +153,7 @@ function sidebar(){
 }
 function topo(){
   const b=board();
-  return`<header class="top"><div class="crumb">${U.page==='inicio'?'<b>Início</b>':U.page==='campos'?'<b>Campos personalizados</b>':U.page==='importar'?'<b>Importar cards</b>':U.page==='usuarios'?'<b>Usuários</b>':b?`Boards / <b>${esc(b.nome)}</b>`:'<b>Boards</b>'}</div>
+  return`<header class="top"><div class="crumb">${U.page==='inicio'?'<b>Início</b>':U.page==='campos'?'<b>Campos personalizados</b>':U.page==='capacity'?'<b>Capacity</b>':U.page==='importar'?'<b>Importar cards</b>':U.page==='usuarios'?'<b>Usuários</b>':b?`Boards / <b>${esc(b.nome)}</b>`:'<b>Boards</b>'}</div>
   <div class="busca"><input type="search" id="gq" data-in="busca" placeholder="Buscar cards, boards, campos..." aria-label="Busca global" autocomplete="off"><div id="sr" hidden></div></div></header>`;
 }
 function boardPage(){
@@ -451,7 +452,7 @@ function render(){
   {const w=document.getElementById('gw');if(w)U.gSc=[w.scrollLeft,w.scrollTop]}
   const cont=document.getElementById('conteudo');const sc=cont?[cont.scrollLeft,cont.scrollTop]:[0,0];
   const foco=document.activeElement?.id;
-  const pagina=U.page==='inicio'?inicioPage():U.page==='campos'?camposPage():U.page==='usuarios'?usuariosPage():U.page==='importar'?importarPage():S.boards.length?boardPage():vazioPage();
+  const pagina=U.page==='inicio'?inicioPage():U.page==='campos'?camposPage():U.page==='usuarios'?usuariosPage():U.page==='importar'?importarPage():U.page==='capacity'?Cap.pagina(S,U,{esc,av,fmtData,hoje:hoje(),codigo,tchip}):S.boards.length?boardPage():vazioPage();
   document.getElementById('app').innerHTML=`${sidebar()}<main class="corpo">${topo()}<div id="conteudo">${pagina}</div></main>${U.card&&item(U.card)?detalhe():''}${U.dialog?({novo:dlgNovo,campo:dlgCampo,config:dlgConfig,board:dlgBoard})[U.dialog.t]():''}`;
   const n=document.getElementById('conteudo');n.scrollLeft=sc[0];n.scrollTop=sc[1];
   const gw=document.getElementById('gw');if(gw){if(U.gFocus){gw.scrollLeft=Math.max(0,diffI(U.gA,hoje())*U.gpx-120);U.gFocus=false}else if(U.gSc){gw.scrollLeft=U.gSc[0];gw.scrollTop=U.gSc[1]}}
@@ -470,6 +471,8 @@ document.addEventListener('click',async e=>{
     case'board':S.ui.boardId=id;U.page='board';U.card=null;U.backAberto=null;U.filtro={q:'',resp:'',prio:''};R();break;
     case'campos':U.page='campos';R();break;
     case'importar':U.page='importar';U.imp=null;R();break;
+    case'capacity':U.page='capacity';U.card=null;R();break;
+    case'cap':Cap.acao(U,el.dataset,hoje());R();break;
     case'imp-go':await enviarPlanilha(false);break;
     case'imp-val':await enviarPlanilha(true);break;
     case'inicio':U.page='inicio';U.card=null;render();break;
@@ -515,6 +518,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',async e=>{
   const el=e.target.closest('[data-in]');if(!el)return;const k=el.dataset.in,id=el.dataset.id;
+  if(k==='cap-concl'){Cap.acao(U,{op:'concl',v:el.checked},hoje());R();return}
   if(k==='imp-board'){U.imp.boardId=el.value;U.imp.res=null;U.imp.feito=null;render();return}
   if(k==='imp-arq'){const f=el.files[0];if(!f)return;U.imp.res=null;U.imp.feito=null;
     if(!/\.xlsx$/i.test(f.name)){U.imp.buf=null;U.imp.nome='';U.imp.res={falha:'Selecione um arquivo do Excel no formato .xlsx.'};render();return}

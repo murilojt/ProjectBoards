@@ -109,3 +109,5 @@ Reescrita sem frameworks: frontend em HTML/JS puro, servidor Node sem dependênc
 A demo (`docs/index.html`) também tem **Importar cards** (planilha Excel `.xlsx` com modelo para baixar): lê e gera o arquivo direto no navegador, sem servidor.
 
 Cronograma: os campos padrão são **Data de início** e **Data fim**; **Data de entrega** (todos os tipos de card) é preenchida automaticamente ao fechar o card e pode ser editada. Isso vale para a versão `quadros-js` e para a demo.
+
+A demo e o `quadros-js` têm a página **Capacity** (carga por pessoa e por board, por semana ou mês; dias úteis × 8 h a partir das datas do card). Detalhes em `quadros-js/README.md`.
