@@ -105,3 +105,5 @@ Datas vêm dos campos padrão **Data de início** e **Data de entrega** (criados
 ## Versão HTML + JavaScript + Node (`quadros-js/`)
 
 Reescrita sem frameworks: frontend em HTML/JS puro, servidor Node sem dependências e banco SQLite embutido (arquivo único, sem PostgreSQL). Veja `quadros-js/README.md` (`cd quadros-js && npm start`). A versão Next.js/PostgreSQL desta raiz foi mantida para comparação e pode ser removida quando a nova for adotada.
+
+A demo (`docs/index.html`) também tem **Importar cards** (planilha Excel `.xlsx` com modelo para baixar): lê e gera o arquivo direto no navegador, sem servidor.

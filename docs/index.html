@@ -333,15 +333,16 @@ function doNivel(b){
 /* ===== Páginas ===== */
 function sidebar(){
   return`<aside class="lat"><div class="logo"><i>▦</i>Quadros</div><nav aria-label="Principal">
-  <h4>Boards</h4>${S.boards.map(b=>`<button class="item ${U.page!=='campos'&&b.id===S.ui.boardId?'ativo':''}" data-a="board" data-id="${b.id}"><span class="dot" style="background:${b.cor}"></span>${esc(b.nome)}</button>`).join('')}
+  <h4>Boards</h4>${S.boards.map(b=>`<button class="item ${U.page==='board'&&b.id===S.ui.boardId?'ativo':''}" data-a="board" data-id="${b.id}"><span class="dot" style="background:${b.cor}"></span>${esc(b.nome)}</button>`).join('')}
   <button class="item" style="color:#94a3b8" data-a="nboard">＋ Novo board</button>
-  <h4>Administração</h4><button class="item ${U.page==='campos'?'ativo':''}" data-a="campos">☰ Campos personalizados</button></nav>
+  <h4>Administração</h4><button class="item ${U.page==='campos'?'ativo':''}" data-a="campos">☰ Campos personalizados</button>
+  <button class="item ${U.page==='importar'?'ativo':''}" data-a="importar">⇪ Importar cards</button></nav>
   <div class="rodape"><label for="pp">Perfil (demonstração)</label><select id="pp" data-in="papel">${Object.entries(PAPEIS).map(([k,v])=>`<option value="${k}" ${S.ui.papel===k?'selected':''}>${v}</option>`).join('')}</select>
   <button data-a="reset">Restaurar dados de exemplo</button></div></aside>`;
 }
 function topo(){
   const b=board();
-  return`<header class="top"><div class="crumb">${U.page==='campos'?'<b>Campos personalizados</b>':`Boards / <b>${esc(b.nome)}</b>`}</div>
+  return`<header class="top"><div class="crumb">${U.page==='importar'?'<b>Importar cards</b>':U.page==='campos'?'<b>Campos personalizados</b>':`Boards / <b>${esc(b.nome)}</b>`}</div>
   <div class="busca"><input type="search" id="gq" data-in="busca" placeholder="Buscar cards, boards, campos..." aria-label="Busca global" autocomplete="off"><div id="sr" hidden></div></div></header>`;
 }
 function boardPage(){
@@ -558,12 +559,196 @@ document.addEventListener('pointerup',()=>{if(!gd)return;const{it,sp,mode,dd}=gd
   let ini=sp.ini,fim=sp.fim;if(mode==='m'){ini=addIso(ini,dd);fim=addIso(fim,dd)}else if(mode==='l')ini=addIso(ini,dd);else fim=addIso(fim,dd);
   it.campos.f_ini=ini;it.campos.f_ent=fim;log(it,`alterou as datas no Gantt (${fmtData(ini)} → ${fmtData(fim)})`);toast('Datas atualizadas.');R()});
 
+/* ===== Importação por planilha Excel (.xlsx) — roda inteira no navegador ===== */
+const XL={
+  crcT:(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})(),
+  crc(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=XL.crcT[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0},
+  async fluxo(dados,S){const r=new Blob([dados]).stream().pipeThrough(new S('deflate-raw'));return new Uint8Array(await new Response(r).arrayBuffer())},
+  async lerZip(ab){
+    const b=new Uint8Array(ab),dv=new DataView(ab);let e=-1;
+    for(let i=b.length-22;i>=Math.max(0,b.length-65557);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+    if(e<0)throw new Error('Arquivo inválido: não é um .xlsx (ZIP).');
+    const total=dv.getUint16(e+10,true);let pos=dv.getUint32(e+16,true);const out=new Map(),dec=new TextDecoder();let acum=0;
+    for(let n=0;n<total;n++){
+      if(dv.getUint32(pos,true)!==0x02014b50)throw new Error('Arquivo .xlsx corrompido.');
+      const metodo=dv.getUint16(pos+10,true),comp=dv.getUint32(pos+20,true),tam=dv.getUint32(pos+24,true),nl=dv.getUint16(pos+28,true),el=dv.getUint16(pos+30,true),cl=dv.getUint16(pos+32,true),off=dv.getUint32(pos+42,true);
+      const nome=dec.decode(b.subarray(pos+46,pos+46+nl));pos+=46+nl+el+cl;if(nome.endsWith('/'))continue;
+      acum+=tam;if(acum>30e6)throw new Error('Arquivo .xlsx grande demais.');
+      const ini=off+30+dv.getUint16(off+26,true)+dv.getUint16(off+28,true),d=b.subarray(ini,ini+comp);
+      out.set(nome,metodo===0?d:await XL.fluxo(d,DecompressionStream,true));
+    }return out},
+  async criarZip(arqs){
+    const enc=new TextEncoder(),partes=[],cen=[];let off=0;
+    for(const[nome,txt]of arqs){
+      const nb=enc.encode(nome),d=enc.encode(txt),comp=await XL.fluxo(d,CompressionStream),crc=XL.crc(d);
+      const l=new DataView(new ArrayBuffer(30));l.setUint32(0,0x04034b50,true);l.setUint16(4,20,true);l.setUint16(6,0x0800,true);l.setUint16(8,8,true);l.setUint32(14,crc,true);l.setUint32(18,comp.length,true);l.setUint32(22,d.length,true);l.setUint16(26,nb.length,true);
+      partes.push(new Uint8Array(l.buffer),nb,comp);
+      const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,8,true);c.setUint32(16,crc,true);c.setUint32(20,comp.length,true);c.setUint32(24,d.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
+      cen.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+comp.length;
+    }
+    const cl=cen.reduce((s,x)=>s+x.length,0),f=new DataView(new ArrayBuffer(22));f.setUint32(0,0x06054b50,true);f.setUint16(8,arqs.size,true);f.setUint16(10,arqs.size,true);f.setUint32(12,cl,true);f.setUint32(16,off,true);
+    return new Blob([...partes,...cen,new Uint8Array(f.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})},
+  unesc:s=>s.replace(/&(#x[0-9a-f]+|#\d+|lt|gt|amp|quot|apos);/gi,(_,e)=>e[0]==='#'?String.fromCodePoint(e[1].toLowerCase()==='x'?parseInt(e.slice(2),16):parseInt(e.slice(1),10)):({lt:'<',gt:'>',amp:'&',quot:'"',apos:"'"})[e.toLowerCase()]),
+  esc:s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,''),
+  txts:x=>[...x.replace(/<rPh\b[\s\S]*?<\/rPh>/g,'').matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(m=>XL.unesc(m[1])).join(''),
+  col:ref=>{let n=0;for(const ch of /^[A-Z]+/i.exec(ref)[0].toUpperCase())n=n*26+ch.charCodeAt(0)-64;return n-1},
+  async ler(ab){
+    const a=await XL.lerZip(ab),dec=new TextDecoder(),tx=n=>a.get(n)?dec.decode(a.get(n)):null,wb=tx('xl/workbook.xml');
+    if(!wb)throw new Error('Arquivo inválido: não é uma planilha do Excel (.xlsx).');
+    let alvo='xl/worksheets/sheet1.xml';const p=/<sheet\b[^>]*?r:id="([^"]+)"/.exec(wb),rels=tx('xl/_rels/workbook.xml.rels');
+    if(p&&rels)for(const m of rels.matchAll(/<Relationship\b[^>]*>/g))if(new RegExp(`Id="${p[1]}"`).test(m[0])){const t=/Target="([^"]+)"/.exec(m[0]);if(t)alvo=t[1].startsWith('/')?t[1].slice(1):'xl/'+t[1]}
+    const sh=tx(alvo);if(!sh)throw new Error('Não foi possível localizar a planilha dentro do arquivo.');
+    const sst=tx('xl/sharedStrings.xml'),comp=sst?[...sst.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map(m=>XL.txts(m[1])):[],linhas=[];
+    for(const rm of sh.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)){
+      const rn=/\br="(\d+)"/.exec(rm[1]),cel=[];
+      for(const cm of(rm[2]??'').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
+        const ref=/\br="([A-Z]+\d+)"/i.exec(cm[1]);if(!ref)continue;
+        const t=/\bt="(\w+)"/.exec(cm[1])?.[1]??'n',corpo=cm[2]??'',v=/<v>([\s\S]*?)<\/v>/.exec(corpo)?.[1];let val;
+        if(t==='s')val=v!=null?comp[Number(v)]??'':'';else if(t==='inlineStr')val=XL.txts(corpo);else if(t==='b')val=v==='1'?'TRUE':'FALSE';else val=v!=null?XL.unesc(v):'';
+        cel[XL.col(ref[1])]={v:val,num:t==='n'&&val!==''};
+      }linhas.push({n:rn?Number(rn[1]):linhas.length+1,c:cel});
+    }return linhas},
+  async criar(plans){
+    const L=i=>{let s='';for(i++;i>0;i=Math.floor((i-1)/26))s=String.fromCharCode(65+((i-1)%26))+s;return s},A=new Map(),H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    A.set('[Content_Types].xml',`${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${plans.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`);
+    A.set('_rels/.rels',`${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+    A.set('xl/workbook.xml',`${H}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><sheets>${plans.map((p,i)=>`<sheet name="${XL.esc(p.nome)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`);
+    A.set('xl/_rels/workbook.xml.rels',`${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${plans.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${plans.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`);
+    A.set('xl/styles.xml',`${H}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F766E"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
+    plans.forEach((p,i)=>{
+      const rows=p.linhas.map((l,r)=>`<row r="${r+1}">${l.map((v,c)=>{if(v==null||v==='')return'';const ref=L(c)+(r+1),st=r===0?' s="1"':'';return typeof v==='number'?`<c r="${ref}"${st}><v>${v}</v></c>`:`<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${XL.esc(v)}</t></is></c>`}).join('')}</row>`).join('');
+      const cols=p.larguras?`<cols>${p.larguras.map((w,k)=>`<col min="${k+1}" max="${k+1}" width="${w}" customWidth="1"/>`).join('')}</cols>`:'';
+      A.set(`xl/worksheets/sheet${i+1}.xml`,`${H}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${rows}</sheetData></worksheet>`);
+    });return XL.criarZip(A)}
+};
+const nrm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const TIPO_NOME={epic:'EPIC',feature:'FEATURE',userstory:'USER_STORY',us:'USER_STORY',historia:'USER_STORY',historiadeusuario:'USER_STORY',task:'TASK',tarefa:'TASK',bug:'BUG'};
+const COL_FIXAS={tipo:'tipo',titulo:'titulo',pai:'pai',status:'status',responsaveis:'resp',responsavel:'resp',descricao:'desc'};
+const ROT_DADO={TEXTO_CURTO:'Texto curto',TEXTO_LONGO:'Texto longo',NUMERO:'Número',DATA:'Data (dd/mm/aaaa)',LISTA:'Lista',MULTISSELECAO:'Várias opções separadas por ;',USUARIO:'Nome do usuário',CHECKBOX:'Sim / Não',MOEDA:'Valor em R$',URL:'Link (http...)',FORMULA:'Calculado'};
+const impCampos=()=>S.campos.filter(c=>c.tipo!=='FORMULA'&&Object.values(c.tipos).some(t=>t.ativo));
+const brData=iso=>iso.split('-').reverse().join('/');
+function exVal(c){return({NUMERO:3,MOEDA:3,DATA:brData(hoje()),LISTA:c.opcoes?.[0]??'',MULTISSELECAO:c.opcoes?.[0]??'',CHECKBOX:'Sim',URL:'https://exemplo.com',USUARIO:S.users[0]?.nome??''})[c.tipo]??'Exemplo'}
+async function modeloXlsx(b){
+  const cols=b.colunas.map(c=>c.nome),cp=impCampos().filter(c=>visForm(b,c)),st=cols[0]??'',eu=S.users[0]?.nome??'';
+  const cab=['Tipo *','Título *','Pai','Status','Responsáveis','Descrição',...cp.map(c=>Object.values(c.tipos).some(t=>t.ativo&&t.obrig)?`${c.nome} *`:c.nome)];
+  const lin=(tp,ti,pai,ex={})=>[INFO[tp].n,ti,pai,st,eu,ex.desc??'',...cp.map(c=>ex[c.id]!==undefined?ex[c.id]:(c.tipos[tp]?.obrig?exVal(c):''))];
+  const exs=[lin('EPIC','Exemplo: Migração para o novo ERP','',{desc:'Linhas de exemplo: apague-as antes de importar seus dados.',f_prio:'Alta',f_ini:brData(hoje())}),lin('FEATURE','Exemplo: Migração de dados mestres','Exemplo: Migração para o novo ERP',{f_prio:'Alta'}),lin('USER_STORY','Exemplo: Carga de materiais','Exemplo: Migração de dados mestres',{f_pts:5,f_prio:'Média'}),lin('TASK','Exemplo: Mapear campos obrigatórios','Exemplo: Carga de materiais',{f_pts:2}),lin('BUG','Exemplo: Unidade de medida divergente','Exemplo: Carga de materiais')];
+  const ins=[['Campo','Tipo de dado / valores aceitos','Aplica-se a','Obrigatório em'],['Tipo *','Epic, Feature, User Story, Task ou Bug','todos','todos'],['Título *','Texto até 200 caracteres','todos','todos'],['Pai',`Código de um card existente (ex.: ${b.prefixo}-1) ou o título de um card existente/de uma linha anterior desta planilha. Epic não tem pai; Bug pode ficar sem pai.`,'Feature, User Story, Task, Bug','—'],['Status',`Coluna do board: ${cols.join(', ')}. Vazio = ${st}.`,'todos','—'],['Responsáveis','Nome dos usuários, separados por ;','todos','—'],['Descrição','Texto livre','todos','—']];
+  for(const c of cp){const at=TIPOS.filter(t=>c.tipos[t]?.ativo).map(t=>INFO[t].n),ob=TIPOS.filter(t=>c.tipos[t]?.ativo&&c.tipos[t].obrig).map(t=>INFO[t].n);ins.push([c.nome,ROT_DADO[c.tipo]+(c.opcoes?`: ${c.opcoes.join(', ')}`:''),at.join(', '),ob.join(', ')||'—'])}
+  ins.push([],['Dicas','Cada linha vira um card. Não altere os nomes das colunas. Colunas que você não usar podem ficar vazias ou ser removidas. A importação valida tudo antes: se houver erro em alguma linha, nada é criado e a tela mostra o que corrigir.']);
+  return XL.criar([{nome:'Cards',larguras:[14,38,34,16,20,30,...cp.map(()=>18)],linhas:[cab,...exs]},{nome:'Instruções',larguras:[24,70,34,26],linhas:ins}]);
+}
+function impData(c){
+  if(c.num){const n=Number(c.v);if(n>0&&n<80000)return new Date(Date.UTC(1899,11,30)+Math.floor(n)*864e5).toISOString().slice(0,10)}
+  const t=c.v.trim();let m=/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(t),iso;
+  if(m)iso=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;else if(m=/^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/.exec(t))iso=`${m[1]}-${m[2]}-${m[3]}`;
+  const d=iso?new Date(iso+'T00:00:00Z'):null;if(!d||isNaN(+d)||d.toISOString().slice(0,10)!==iso)throw new Error('data inválida (use dd/mm/aaaa)');return iso}
+function impNum(c){if(c.num)return Number(c.v);let t=c.v.trim().replace(/^R\$\s*/i,'').replace(/\s/g,'');t=t.includes(',')?t.replace(/\./g,'').replace(',','.'):t;const n=Number(t);if(t===''||!Number.isFinite(n))throw new Error('número inválido');return n}
+const partir=t=>t.split(/[;\n]/).map(x=>x.trim()).filter(Boolean);
+function impConv(c,cel){
+  const t=cel.v.trim();
+  switch(c.tipo){
+    case'NUMERO':case'MOEDA':return impNum(cel);
+    case'DATA':return impData(cel);
+    case'LISTA':{const o=c.opcoes.find(x=>nrm(x)===nrm(t));if(!o)throw new Error(`"${t}" não está entre as opções (${c.opcoes.join(', ')})`);return o}
+    case'MULTISSELECAO':return partir(t).map(p=>{const o=c.opcoes.find(x=>nrm(x)===nrm(p));if(!o)throw new Error(`"${p}" não está entre as opções (${c.opcoes.join(', ')})`);return o});
+    case'USUARIO':{const u=S.users.find(x=>nrm(x.nome)===nrm(t));if(!u)throw new Error(`usuário "${t}" não encontrado`);return u.id}
+    case'CHECKBOX':if(/^(sim|s|true|verdadeiro|yes|y|x|1)$/i.test(t))return true;if(/^(nao|não|n|false|falso|no|0)$/i.test(t))return false;throw new Error('use "Sim" ou "Não"');
+    default:return t}
+}
+/* Valida (e, se !simular e sem erros, grava) a planilha. Tudo ou nada: trabalha numa cópia dos cards. */
+async function importarXlsx(b,ab,simular){
+  if(!pode('edit'))return{falha:'Perfil Leitor não pode importar cards.'};
+  let linhas;try{linhas=await XL.ler(ab)}catch(e){return{falha:e.message}}
+  const ci=linhas.findIndex(l=>l.c.some(c=>c&&c.v.trim()));if(ci<0)return{falha:'A planilha está vazia.'};
+  const campos=impCampos(),mapa=[],avisos=[],usados=new Set();
+  linhas[ci].c.forEach((c,i)=>{const r=c?.v?.trim().replace(/\s*\*$/,'');if(!r)return;const k=nrm(r),fx=COL_FIXAS[k],cp=campos.find(x=>nrm(x.nome)===k),ch=fx??cp?.id;
+    if(!ch){avisos.push(`Coluna "${r}" não corresponde a nenhum campo e foi ignorada.`);return}
+    if(usados.has(ch)){avisos.push(`Coluna "${r}" repetida: só a primeira foi usada.`);return}usados.add(ch);mapa.push({i,ch,campo:fx?null:cp})});
+  for(const f of['tipo','titulo'])if(!usados.has(f))return{falha:`A planilha precisa ter a coluna "${f==='tipo'?'Tipo':'Título'}".`};
+  const dados=linhas.slice(ci+1).filter(l=>l.c.some(c=>c&&c.v.trim()));
+  if(!dados.length)return{falha:'Nenhuma linha de dados encontrada abaixo do cabeçalho.'};
+  if(dados.length>2000)return{falha:`A planilha tem ${dados.length} linhas; o máximo por importação é 2000.`};
+  const erros=[],criados=[],novos=[];let prox=b.prox;
+  const exist=S.items.filter(i=>i.boardId===b.id),porCod=new Map(exist.map(i=>[`${b.prefixo}-${i.num}`,i])),porTit=new Map(),novosTit=new Map();
+  const idx=m=>i=>{const k=nrm(i.titulo);m.set(k,[...(m.get(k)||[]),i])};exist.forEach(idx(porTit));
+  for(const l of dados){
+    const cel=ch=>{const m=mapa.find(x=>x.ch===ch),c=m?l.c[m.i]:undefined;return c&&c.v.trim()!==''?c:null},falha=m=>erros.push({linha:l.n,mensagem:m});
+    const tc=cel('tipo'),tipo=tc?TIPO_NOME[nrm(tc.v)]:null;
+    if(!tipo){falha(tc?`Tipo "${tc.v.trim()}" inválido. Use: ${TIPOS.map(t=>INFO[t].n).join(', ')}.`:'Informe o tipo do card.');continue}
+    const titulo=cel('titulo')?.v.trim();if(!titulo){falha('Informe o título.');continue}
+    if(titulo.length>200){falha('O título deve ter até 200 caracteres.');continue}
+    let pai=null;const pc=cel('pai');
+    if(pc){const ref=pc.v.trim();
+      if(/^[A-Za-z]+-\d+$/.test(ref)){pai=porCod.get(ref.toUpperCase())??null;if(!pai){falha(`Pai "${ref}" não encontrado neste board.`);continue}}
+      else{const f=m=>{const c=m.get(nrm(ref))||[],t=c.filter(x=>x.tipo===PAI[tipo]);return t.length?t:c},lista=f(novosTit).length?f(novosTit):f(porTit);
+        if(!lista.length){falha(`Pai "${ref}" não encontrado (use o código, ex.: ${b.prefixo}-1, ou o título exato).`);continue}
+        if(lista.length>1){falha(`Pai "${ref}" é ambíguo (há ${lista.length} cards com esse título). Use o código.`);continue}pai=lista[0]}
+      if(!PAI[tipo]){falha(`${INFO[tipo].n} não pode ter item pai.`);continue}
+      if(pai.tipo!==PAI[tipo]){falha(`${INFO[tipo].n} não pode ter ${INFO[pai.tipo].n} como pai.`);continue}}
+    const sc=cel('status');let col=b.colunas[0].id;
+    if(sc){const c=b.colunas.find(x=>nrm(x.nome)===nrm(sc.v));if(!c){falha(`Status "${sc.v.trim()}" não existe neste board (${b.colunas.map(x=>x.nome).join(', ')}).`);continue}col=c.id}
+    const resp=[];let ok=true;const rc=cel('resp');
+    if(rc)for(const n of partir(rc.v)){const u=S.users.find(x=>nrm(x.nome)===nrm(n));if(!u){falha(`Responsável "${n}" não encontrado.`);ok=false;break}resp.push(u.id)}
+    if(!ok)continue;
+    const val={};
+    for(const m of mapa){if(!m.campo)continue;const c=l.c[m.i];if(!c||c.v.trim()==='')continue;
+      if(!m.campo.tipos[tipo]?.ativo){falha(`O campo "${m.campo.nome}" não se aplica a ${INFO[tipo].n}. Deixe a célula vazia.`);ok=false;break}
+      try{const v=impConv(m.campo,c);if(!(m.campo.tipo==='CHECKBOX'&&v===false))val[m.campo.id]=v}catch(e){falha(`Campo "${m.campo.nome}": ${e.message}.`);ok=false;break}}
+    if(!ok)continue;
+    const e=validar(b,tipo,val,resp);if(e){falha(e);continue}
+    const num=prox++,t=Date.now(),it={id:'i'+uid(),boardId:b.id,num,tipo,titulo,desc:(cel('desc')?.v.trim()||'').slice(0,20000),col,parent:pai?.id??null,resp,campos:val,ordem:S.items.length+novos.length,criado:t,atual:t,coms:[],hist:[{q:'u1',a:'criou o card (importação de planilha)',t}]};
+    novos.push(it);porCod.set(`${b.prefixo}-${num}`,it);idx(porTit)(it);idx(novosTit)(it);
+    criados.push({linha:l.n,codigo:`${b.prefixo}-${num}`,tipo,titulo,pai:pc?.v.trim()??'',status:b.colunas.find(x=>x.id===col)?.nome});
+  }
+  const r={ok:!erros.length,total:dados.length,avisos,erros,linhas:criados};
+  if(!simular&&r.ok){S.items.push(...novos);b.prox=prox}
+  return r;
+}
+async function enviarPlanilha(simular){
+  const im=U.imp;if(!im?.buf)return;const b=S.boards.find(x=>x.id===im.boardId);im.busy=true;im.feito=null;render();
+  const r=await importarXlsx(b,im.buf,simular);
+  if(r.falha)im.res=r;else if(simular)im.res=r;else if(r.ok){im.feito=r.linhas.length;im.res=null;im.buf=null;im.nome='';salvar()}else im.res=r;
+  im.busy=false;render();
+}
+function importarPage(){
+  const im=U.imp||(U.imp={boardId:S.ui.boardId,nome:'',buf:null,res:null,busy:false,feito:null}),b=S.boards.find(x=>x.id===im.boardId)||S.boards[0];im.boardId=b.id;const r=im.res;
+  const tbl=(cab,l)=>`<div class="painel" style="overflow:auto;max-height:340px;margin-top:8px"><table><thead><tr>${cab.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${l.join('')}</tbody></table></div>`;
+  return`<h1 style="margin:0 0 4px">Importar cards por planilha</h1><p style="color:var(--suave);margin:0 0 16px">Cada linha da planilha Excel vira um card e cada coluna preenche um campo com o valor da célula.</p>
+  <div class="painel" style="padding:18px;margin-bottom:14px"><label class="r" for="imp-b" style="margin-top:0">Board de destino</label><select class="c" id="imp-b" data-in="imp-board" style="min-width:260px">${S.boards.map(x=>`<option value="${x.id}" ${x.id===b.id?'selected':''}>${esc(x.nome)} (${esc(x.prefixo)})</option>`).join('')}</select></div>
+  <div class="painel" style="padding:18px;margin-bottom:14px"><h3 style="margin:0 0 6px">1. Baixe a planilha modelo</h3><p style="margin:0 0 10px;color:var(--suave)">O modelo já vem com as colunas dos campos atuais, linhas de exemplo (apague-as antes de importar) e uma aba <b>Instruções</b> com os valores aceitos. Em <b>Pai</b>, informe o código de um card existente (ex.: ${esc(b.prefixo)}-1) ou o título de um card/linha anterior.</p><button class="btn p" data-a="imp-modelo">⬇ Baixar planilha modelo (.xlsx)</button></div>
+  <div class="painel" style="padding:18px"><h3 style="margin:0 0 6px">2. Envie a planilha preenchida</h3>
+    <label class="btn" for="imp-arq" style="display:inline-block;cursor:pointer">📎 Escolher arquivo .xlsx</label><input type="file" id="imp-arq" data-in="imp-arq" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="position:absolute;opacity:0;width:1px;height:1px"><span style="margin-left:10px">${im.nome?esc(im.nome):'<span style="color:var(--suave)">nenhum arquivo selecionado</span>'}</span>
+    ${im.busy?'<p role="status" style="color:var(--suave)">Processando…</p>':''}
+    ${im.feito!=null?`<div role="status" class="err" style="background:#D1FAE5;color:#065F46;margin-top:12px">✔ ${im.feito} ${im.feito===1?'card criado':'cards criados'} em ${esc(b.nome)}. <button class="btn s" data-a="board" data-id="${b.id}">Abrir o board</button></div>`:''}
+    ${r?.falha?`<div class="err" role="alert" style="margin-top:12px">${esc(r.falha)}</div>`:''}
+    ${r&&!r.falha?`<p style="margin:14px 0 6px"><b>${r.total}</b> ${r.total===1?'linha lida':'linhas lidas'}: ${r.ok?'<b style="color:#047857">todas válidas</b>':`<b style="color:#B91C1C">${r.erros.length} ${r.erros.length===1?'erro':'erros'}</b> — corrija a planilha e envie novamente (nada foi criado)`}.</p>
+      ${r.avisos.map(a=>`<p class="mini" style="margin:2px 0;color:#92400E">⚠ ${esc(a)}</p>`).join('')}
+      ${r.erros.length?tbl(['Linha','Problema'],r.erros.slice(0,200).map(e=>`<tr><td style="white-space:nowrap">${e.linha}</td><td style="color:#B91C1C">${esc(e.mensagem)}</td></tr>`)):''}
+      ${r.ok?tbl(['Linha','Tipo','Título','Pai','Status'],r.linhas.slice(0,300).map(l=>`<tr><td>${l.linha}</td><td>${ic(l.tipo,16)} ${INFO[l.tipo].n}</td><td>${esc(l.titulo)}</td><td>${esc(l.pai)}</td><td>${esc(l.status)}</td></tr>`))+`<div class="linha" style="justify-content:flex-end;margin-top:12px"><button class="btn p" data-a="imp-go" ${im.busy?'disabled':''}>Importar ${r.linhas.length} ${r.linhas.length===1?'card':'cards'}</button></div>`:''}`:''}
+  </div>`;
+}
+document.addEventListener('click',async e=>{
+  const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a;
+  if(a==='importar'){U.page='importar';U.imp=null;U.card=null;render()}
+  else if(a==='imp-go')await enviarPlanilha(false);
+  else if(a==='imp-modelo'){const blob=await modeloXlsx(S.boards.find(x=>x.id===U.imp.boardId)),l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download='modelo-importacao-cards.xlsx';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),2000)}
+});
+document.addEventListener('change',async e=>{
+  const el=e.target.closest('[data-in]');if(!el||!U.imp)return;const k=el.dataset.in;
+  if(k==='imp-board'){U.imp.boardId=el.value;U.imp.res=null;U.imp.feito=null;render()}
+  else if(k==='imp-arq'){const f=el.files[0];if(!f)return;U.imp.res=null;U.imp.feito=null;
+    if(!/\.xlsx$/i.test(f.name)){U.imp.buf=null;U.imp.nome='';U.imp.res={falha:'Selecione um arquivo do Excel no formato .xlsx.'};render();return}
+    if(f.size>5e6){U.imp.buf=null;U.imp.nome='';U.imp.res={falha:'O arquivo tem mais de 5 MB.'};render();return}
+    U.imp.buf=await f.arrayBuffer();U.imp.nome=f.name;await enviarPlanilha(true)}
+});
+
 /* ===== Render ===== */
 function render(){
   {const w=document.getElementById('gw');if(w)U.gSc=[w.scrollLeft,w.scrollTop]}
   const cont=document.getElementById('conteudo');const sc=cont?[cont.scrollLeft,cont.scrollTop]:[0,0];
   const foco=document.activeElement?.id;
-  const pagina=U.page==='campos'?camposPage():boardPage();
+  const pagina=U.page==='importar'?importarPage():U.page==='campos'?camposPage():boardPage();
   document.getElementById('app').innerHTML=`${sidebar()}<main class="corpo">${topo()}<div id="conteudo">${pagina}</div></main>${U.card?detalhe():''}${U.dialog?({novo:dlgNovo,campo:dlgCampo,config:dlgConfig,board:dlgBoard})[U.dialog.t]():''}`;
   const n=document.getElementById('conteudo');n.scrollLeft=sc[0];n.scrollTop=sc[1];
   const gw=document.getElementById('gw');if(gw){if(U.gFocus){gw.scrollLeft=Math.max(0,diffI(U.gA,hoje())*U.gpx-120);U.gFocus=false}else if(U.gSc){gw.scrollLeft=U.gSc[0];gw.scrollTop=U.gSc[1]}}
