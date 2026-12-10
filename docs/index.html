@@ -388,14 +388,16 @@ function crLinhas(b) {
     if (!achou) rows.length = mark;
     return achou;
   };
-  raiz.forEach((r) => visita(r, 0));
+  (epicSel(b) ? [item(epicSel(b))] : raiz).forEach((r) => visita(r, 0));
   return rows;
 }
 
 function cronogramaBar(b) {
   const c = crCfg();
-  const todosAtr = S.items.filter((i) => i.boardId === b.id && !i.parent).reduce((t, e) => t + contaAtrasos(e), 0);
+  const raiz = epicSel(b) ? [item(epicSel(b))] : S.items.filter((i) => i.boardId === b.id && !i.parent);
+  const todosAtr = raiz.reduce((t, e) => t + contaAtrasos(e), 0);
   return `<div class="linha" style="margin-bottom:14px">
+    ${epicSelect(b)}
     <select class="c" data-in="cr-sit" aria-label="Situação"><option value="">Situação: todas</option>${Object.entries(CR_SIT).map(([k, v]) => `<option value="${k}" ${c.sit === k ? "selected" : ""}>${v}</option>`).join("")}</select>
     <select class="c" data-in="cr-resp" aria-label="Responsável"><option value="">Responsável: todos</option>${S.users.map((u) => `<option value="${u.id}" ${c.resp === u.id ? "selected" : ""}>${esc(u.nome)}</option>`).join("")}</select>
     ${todosAtr ? `<span class="atrchip" role="status">⚠ ${todosAtr} ${todosAtr === 1 ? "item em atraso" : "itens em atraso"}</span>` : ""}
@@ -682,7 +684,7 @@ function boardPage(){
   let corpo='';
   if(v==='board'){const cards=doNivel(b);corpo=`<div class="cols">${b.colunas.map(c=>{const l=cards.filter(x=>x.col===c.id).sort((a,z)=>a.ordem-z.ordem);const x=c.wip&&l.length>c.wip;
     return`<section class="col" aria-label="${esc(c.nome)}" data-col="${c.id}"><h2><span class="dot" style="background:${c.cor}"></span>${esc(c.nome)} <small>${l.length}</small>${c.wip?`<span class="wip ${x?'x':''}">WIP ${l.length} / ${c.wip}</span>`:''}</h2><div class="cards">${l.map(i=>cardHTML(i,b)).join('')||'<p style="text-align:center;color:var(--suave);font-size:12px">Sem cards</p>'}</div></section>`}).join('')}</div>`}
-  else if(v==='lista'){const l=S.items.filter(i=>i.boardId===b.id&&(!U.filtro.q||(i.titulo+codigo(i)).toLowerCase().includes(U.filtro.q.toLowerCase()))&&(!U.filtro.resp||i.resp.includes(U.filtro.resp))&&(!U.filtro.prio||i.campos.f_prio===U.filtro.prio));
+  else if(v==='lista'){const l=S.items.filter(i=>i.boardId===b.id&&(!U.filtro.q||(i.titulo+codigo(i)).toLowerCase().includes(U.filtro.q.toLowerCase()))&&(!U.filtro.resp||i.resp.includes(U.filtro.resp))&&(!U.filtro.prio||i.campos.f_prio===U.filtro.prio)&&(!epicSel(b)||noEpic(i,epicSel(b))));
     corpo=`<div class="painel" style="overflow:auto"><table><caption style="position:absolute;left:-9999px">Lista de cards</caption><thead><tr><th>ID</th><th>Tipo</th><th>Título</th><th>Pai</th><th>Status</th><th>Responsável</th><th>Campos</th></tr></thead><tbody>${l.map(i=>`<tr><td style="color:var(--suave)">${codigo(i)}</td><td>${tchip(i.tipo)}</td><td><button class="lk" style="font-weight:600;text-decoration:none" data-a="abrir" data-id="${i.id}">${esc(i.titulo)}</button></td><td style="color:var(--suave)">${esc(i.parent?item(i.parent)?.titulo:'—')}</td><td>${esc(col(b,i.col)?.nome)}</td><td>${avs(i.resp)}</td><td><div class="linha" style="gap:5px">${chipsDe(i,b)}</div></td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--suave)">Nenhum card encontrado.</td></tr>'}</tbody></table></div>`}
   else if(v==='gantt')corpo=gantt(b);
   else if(v==='cronograma')corpo=cronograma(b);
@@ -693,6 +695,7 @@ function boardPage(){
    <button class="btn" data-a="visao" data-id="backlog">Ver como backlog</button><button class="btn" data-a="config">⚙ Personalizar</button>
    <button class="btn p" data-a="novo" ${pode('edit')?'':'disabled'}>＋ Novo ${rot}</button></div>
   ${v==='gantt'?ganttBar(b):''}<div class="linha" style="margin-bottom:16px;${v==='gantt'||v==='cronograma'?'display:none':''}"><input class="c" id="fq" data-in="fq" placeholder="Buscar neste board…" aria-label="Buscar neste board" value="${esc(U.filtro.q)}">
+   ${v==='lista'?epicSelect(b):''}
    <select class="c" data-in="fresp" aria-label="Responsável"><option value="">Responsável: todos</option>${S.users.map(u=>`<option value="${u.id}" ${U.filtro.resp===u.id?'selected':''}>${esc(u.nome)}</option>`).join('')}</select>
    <select class="c" data-in="fprio" aria-label="Prioridade"><option value="">Prioridade: todas</option>${prios.map(p=>`<option ${U.filtro.prio===p?'selected':''}>${p}</option>`).join('')}</select>
    <select class="c" data-in="fexp" aria-label="Mostrar filhos"><option value="1" ${S.ui.expand?'selected':''}>Mostrar filhos: expandidos</option><option value="0" ${S.ui.expand?'':'selected'}>Mostrar filhos: recolhidos</option></select>
@@ -835,6 +838,10 @@ function spanDe(it){const fs=()=>filhosDe(it.id).filter(f=>f.tipo!=='BUG').map(s
 function diasAtraso(it){const sp=spanDe(it);if(!sp||cat(it)==='CONCLUIDO'||(it.tipo!=='TASK'&&it.tipo!=='USER_STORY'))return 0;const h=hoje();return sp.fim<h?diffI(sp.fim,h):0}
 function contaAtrasos(it){const fs=filhosDe(it.id).filter(f=>f.tipo!=='BUG');const dos=fs.reduce((t,f)=>t+contaAtrasos(f),0);const p=diasAtraso(it)>0?1:0;return it.tipo==='USER_STORY'&&dos>0?dos:p+dos}
 function pctG(it){const f=filhosDe(it.id).filter(x=>x.tipo!=='BUG'||it.tipo==='USER_STORY');if(!f.length)return cat(it)==='CONCLUIDO'?100:0;return Math.round(f.filter(x=>cat(x)==='CONCLUIDO').length/f.length*100)}
+const epicSel=b=>{const e=item(gcfg().epic);return e&&e.boardId===b.id&&e.tipo==='EPIC'?e.id:''};
+const noEpic=(it,id)=>{for(let x=it;x;x=x.parent?item(x.parent):null)if(x.id===id)return true;return false};
+const epicSelect=b=>{const sel=epicSel(b),eps=S.items.filter(i=>i.boardId===b.id&&i.tipo==='EPIC').sort((a,z)=>a.num-z.num);
+  return`<label class="linha" style="gap:6px">Epic: <select class="c" data-in="gepic" aria-label="Filtrar por Epic" style="min-width:300px"><option value="">Todos os epics (${eps.length})</option>${eps.map(e=>`<option value="${e.id}" ${e.id===sel?'selected':''}>${codigo(e)} · ${esc(e.titulo)}</option>`).join('')}</select></label>`};
 const COR={EPIC:'#C2410C',FEATURE:'#7C3AED',USER_STORY:'#2563EB',TASK:'#B7791F',BUG:'#DC2626'};
 function ganttRows(b){
   const g=gcfg(),F=U.gFech||(U.gFech=new Set()),rows=[];
@@ -850,7 +857,7 @@ function ganttBar(b){
   const sel=item(g.epic)&&item(g.epic).boardId===b.id?g.epic:'';
   const raiz=sel?[item(sel)]:S.items.filter(i=>i.boardId===b.id&&!i.parent);
   const todosAtr=raiz.reduce((t,e)=>t+contaAtrasos(e),0);
-  return`<div class="linha" style="margin-bottom:14px"><label class="linha" style="gap:6px">Epic: <select class="c" data-in="gepic" aria-label="Filtrar por Epic" style="min-width:320px"><option value="">Todos os epics (${epics.length})</option>${epics.map(e=>`<option value="${e.id}" ${e.id===sel?'selected':''}>${codigo(e)} · ${esc(e.titulo)}</option>`).join('')}</select></label>
+  return`<div class="linha" style="margin-bottom:14px">${epicSelect(b)}
    ${todosAtr?`<span class="atrchip" role="status">⚠ ${todosAtr} ${todosAtr===1?'item em atraso':'itens em atraso'}</span>`:''}
    <span class="sp"></span><div class="seg" role="group" aria-label="Zoom">${[['semana','Semana'],['mes','Mês'],['trimestre','Trimestre']].map(([k,n])=>`<button class="${g.zoom===k?'on':''}" data-a="gzoom" data-id="${k}">${n}</button>`).join('')}</div>
    <button class="btn" data-a="ghoje">Hoje</button><button class="btn" data-a="gexp">Expandir tudo</button><button class="btn" data-a="gcol">Recolher tudo</button></div>`;

@@ -54,14 +54,16 @@ function crLinhas(b) {
     if (!achou) rows.length = mark;
     return achou;
   };
-  raiz.forEach((r) => visita(r, 0));
+  (epicSel(b) ? [item(epicSel(b))] : raiz).forEach((r) => visita(r, 0));
   return rows;
 }
 
 function cronogramaBar(b) {
   const c = crCfg();
-  const todosAtr = S.items.filter((i) => i.boardId === b.id && !i.parent).reduce((t, e) => t + contaAtrasos(e), 0);
+  const raiz = epicSel(b) ? [item(epicSel(b))] : S.items.filter((i) => i.boardId === b.id && !i.parent);
+  const todosAtr = raiz.reduce((t, e) => t + contaAtrasos(e), 0);
   return `<div class="linha" style="margin-bottom:14px">
+    ${epicSelect(b)}
     <select class="c" data-in="cr-sit" aria-label="Situação"><option value="">Situação: todas</option>${Object.entries(CR_SIT).map(([k, v]) => `<option value="${k}" ${c.sit === k ? "selected" : ""}>${v}</option>`).join("")}</select>
     <select class="c" data-in="cr-resp" aria-label="Responsável"><option value="">Responsável: todos</option>${S.users.map((u) => `<option value="${u.id}" ${c.resp === u.id ? "selected" : ""}>${esc(u.nome)}</option>`).join("")}</select>
     ${todosAtr ? `<span class="atrchip" role="status">⚠ ${todosAtr} ${todosAtr === 1 ? "item em atraso" : "itens em atraso"}</span>` : ""}
