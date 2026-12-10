@@ -91,7 +91,7 @@ As regras são validadas nos serviços (backend), não só escondidas na interfa
 
 ## Demonstração em arquivo único (sem servidor)
 
-`docs/index.html` é uma versão autocontida (HTML + JavaScript puro, dados no `localStorage`) com o exemplo **Projetos SAP**. Basta abrir o arquivo no navegador, ou publicá-lo no GitHub Pages. Use o seletor **Perfil (demonstração)** na barra lateral para alternar entre Administrador, Membro e Leitor. Não substitui o sistema completo: não há login real nem anexos.
+`docs/index.html` é uma versão autocontida (HTML + JavaScript puro, dados no `localStorage`) com o board **Delivery SAP** (projetos reais carregados dos cronogramas). Basta abrir o arquivo no navegador, ou publicá-lo no GitHub Pages. Use o seletor **Perfil (demonstração)** na barra lateral para alternar entre Administrador, Membro e Leitor. Não substitui o sistema completo: não há login real nem anexos.
 
 ## Visão Gantt
 
@@ -113,3 +113,14 @@ Cronograma: os campos padrão são **Data de início** e **Data fim**; **Data de
 A demo e o `quadros-js` têm a página **Capacity** (carga por pessoa e por board, por semana ou mês; dias úteis × 8 h a partir das datas do card). Detalhes em `quadros-js/README.md`.
 
 Os boards têm a visão **Cronograma** (tabela com datas editáveis, duração, situação e progresso) ao lado do Gantt, na demo e no `quadros-js`.
+
+### Dados iniciais da demo (Delivery SAP)
+
+A base inicial da demo vem dos cronogramas em `dados-cronogramas/*.xlsx` (um arquivo por projeto). Para atualizar a demo depois de incluir ou alterar um cronograma:
+
+```bash
+pip install openpyxl   # uma vez
+python3 scripts/cronogramas-para-demo.py
+```
+
+O script regrava os dados dentro de `docs/index.html`. Mapeamento: projeto → **Epic**; fase (linha "Resumo") → **Feature**; cada Tarefa ou Marco → **User Story**; tarefas soltas no nível das fases → Feature **Encerramento**. O status vem do % de avanço informado (100% Concluído, acima de 0% Em andamento, 0% A fazer) e a **Data de entrega** dos concluídos recebe o término planejado. Responsáveis viram usuários, sem o sufixo da empresa, por exemplo `(SWO)`. O repositório precisa continuar **privado**, porque esses arquivos têm dados reais de projetos.
