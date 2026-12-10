@@ -384,7 +384,7 @@ function dlgBoard(){return`<div class="ov" data-a="cdlg"><form class="md sm" dat
 
 
 /* ===== Gantt ===== */
-const gcfg=()=>(S.ui.g??={modo:'epics',proj:null,zoom:'mes'});
+const gcfg=()=>(S.ui.g??={epic:'',zoom:'mes'});
 const GPX={semana:26,mes:8,trimestre:3};
 function proprio(it){const a=it.campos.f_ini,z=it.campos.f_ent;if(!a&&!z)return null;const i=a||z,f=z||a;return i<=f?{ini:i,fim:f,der:false}:{ini:f,fim:i,der:false}}
 function juntar(l){return l.length?{ini:l.reduce((m,x)=>x.ini<m?x.ini:m,l[0].ini),fim:l.reduce((m,x)=>x.fim>m?x.fim:m,l[0].fim),der:true}:null}
@@ -394,20 +394,22 @@ function spanDe(it){const fs=()=>filhosDe(it.id).filter(f=>f.tipo!=='BUG').map(s
 function diasAtraso(it){const sp=spanDe(it);if(!sp||cat(it)==='CONCLUIDO'||(it.tipo!=='TASK'&&it.tipo!=='USER_STORY'))return 0;const h=hoje();return sp.fim<h?diffI(sp.fim,h):0}
 function contaAtrasos(it){const fs=filhosDe(it.id).filter(f=>f.tipo!=='BUG');const dos=fs.reduce((t,f)=>t+contaAtrasos(f),0);const p=diasAtraso(it)>0?1:0;return it.tipo==='USER_STORY'&&dos>0?dos:p+dos}
 function pctG(it){const f=filhosDe(it.id).filter(x=>x.tipo!=='BUG'||it.tipo==='USER_STORY');if(!f.length)return cat(it)==='CONCLUIDO'?100:0;return Math.round(f.filter(x=>cat(x)==='CONCLUIDO').length/f.length*100)}
-const COR={EPIC:'#C2410C',FEATURE:'#7C3AED',USER_STORY:'#2563EB',TASK:'#B7791F'};
+const COR={EPIC:'#C2410C',FEATURE:'#7C3AED',USER_STORY:'#2563EB',TASK:'#B7791F',BUG:'#DC2626'};
 function ganttRows(b){
   const g=gcfg(),F=U.gFech||(U.gFech=new Set()),rows=[];
-  const add=(it,n)=>{const fs=g.modo==='epics'?(it.tipo==='EPIC'?filhosDe(it.id).filter(x=>x.tipo==='FEATURE'):[]):(it.tipo==='FEATURE'?filhosDe(it.id).filter(x=>x.tipo==='USER_STORY'):it.tipo==='USER_STORY'?filhosDe(it.id).filter(x=>x.tipo==='TASK'):[]);
-    rows.push({it,n,tem:fs.length>0});if(!F.has(it.id))fs.sort((a,z)=>a.num-z.num).forEach(f=>add(f,n+1))};
-  if(g.modo==='epics')S.items.filter(i=>i.boardId===b.id&&i.tipo==='EPIC').sort((a,z)=>a.num-z.num).forEach(e=>add(e,0));
-  else{const f=item(g.proj)&&item(g.proj).tipo==='FEATURE'?item(g.proj):S.items.find(i=>i.boardId===b.id&&i.tipo==='FEATURE');if(f)add(f,0)}
+  const ord=(a,z)=>TIPOS.indexOf(a.tipo)-TIPOS.indexOf(z.tipo)||a.num-z.num;
+  const add=(it,n)=>{const fs=filhosDe(it.id).sort(ord);rows.push({it,n,tem:fs.length>0});if(!F.has(it.id))fs.forEach(f=>add(f,n+1))};
+  const sel=item(g.epic);
+  if(sel&&sel.boardId===b.id)add(sel,0);
+  else S.items.filter(i=>i.boardId===b.id&&!i.parent).sort(ord).forEach(r=>add(r,0));
   return rows;
 }
 function ganttBar(b){
-  const g=gcfg(),feats=S.items.filter(i=>i.boardId===b.id&&i.tipo==='FEATURE'),sel=(item(g.proj)||feats[0])?.id;
-  const todosAtr=S.items.filter(i=>i.boardId===b.id&&i.tipo==='EPIC').reduce((t,e)=>t+contaAtrasos(e),0);
-  return`<div class="linha" style="margin-bottom:14px"><div class="seg" role="group" aria-label="Tipo de Gantt"><button class="${g.modo==='epics'?'on':''}" data-a="gmodo" data-id="epics">Epics e Features</button><button class="${g.modo==='projeto'?'on':''}" data-a="gmodo" data-id="projeto">Projeto (Feature)</button></div>
-   ${g.modo==='projeto'?`<label class="linha" style="gap:6px">Projeto: <select class="c" data-in="gproj" aria-label="Projeto">${feats.map(f=>`<option value="${f.id}" ${f.id===sel?'selected':''}>${codigo(f)} · ${esc(f.titulo)}</option>`).join('')}</select></label>`:''}
+  const g=gcfg(),epics=S.items.filter(i=>i.boardId===b.id&&i.tipo==='EPIC').sort((a,z)=>a.num-z.num);
+  const sel=item(g.epic)&&item(g.epic).boardId===b.id?g.epic:'';
+  const raiz=sel?[item(sel)]:S.items.filter(i=>i.boardId===b.id&&!i.parent);
+  const todosAtr=raiz.reduce((t,e)=>t+contaAtrasos(e),0);
+  return`<div class="linha" style="margin-bottom:14px"><label class="linha" style="gap:6px">Epic: <select class="c" data-in="gepic" aria-label="Filtrar por Epic" style="min-width:320px"><option value="">Todos os epics (${epics.length})</option>${epics.map(e=>`<option value="${e.id}" ${e.id===sel?'selected':''}>${codigo(e)} · ${esc(e.titulo)}</option>`).join('')}</select></label>
    ${todosAtr?`<span class="atrchip" role="status">⚠ ${todosAtr} ${todosAtr===1?'item em atraso':'itens em atraso'}</span>`:''}
    <span class="sp"></span><div class="seg" role="group" aria-label="Zoom">${[['semana','Semana'],['mes','Mês'],['trimestre','Trimestre']].map(([k,n])=>`<button class="${g.zoom===k?'on':''}" data-a="gzoom" data-id="${k}">${n}</button>`).join('')}</div>
    <button class="btn" data-a="ghoje">Hoje</button><button class="btn" data-a="gexp">Expandir tudo</button><button class="btn" data-a="gcol">Recolher tudo</button></div>`;
@@ -423,7 +425,7 @@ function gantt(b){
   const head=meses.map(([a,f])=>{const d0=new Date(a),l=(a-msI(A))/864e5*px,w=(f-a)/864e5*px;
     const sem=g.zoom==='trimestre'?'':Array.from({length:Math.ceil((f-a)/864e5/7)+1},(_,k)=>{const t=msI(A)+Math.floor(((a-msI(A))/864e5+6)/7)*7*864e5+k*7*864e5;return t>=a&&t<f?`<span style="position:absolute;top:30px;left:${(t-a)/864e5*px}px;font-size:10px">${new Date(t).getUTCDate()}</span>`:''}).join('');
     return`<div style="left:${l}px;width:${w}px"><b>${(t=>t[0].toUpperCase()+t.slice(1))(d0.toLocaleDateString('pt-BR',{month:'long',timeZone:'UTC'}))} ${d0.getUTCFullYear()}</b>${sem}</div>`}).join('');
-  const lin=rows.map((r,i)=>{const it=r.it,sp=spans[i],cor=COR[it.tipo],pc=pctG(it),atr=diasAtraso(it),nAtr=contaAtrasos(it),sum=it.tipo==='EPIC'||(it.tipo==='FEATURE'&&g.modo==='epics')||(it.tipo==='FEATURE'&&r.n===0);
+  const lin=rows.map((r,i)=>{const it=r.it,sp=spans[i],cor=COR[it.tipo],pc=pctG(it),atr=diasAtraso(it),nAtr=contaAtrasos(it),sum=it.tipo==='EPIC'||it.tipo==='FEATURE';
     const neg=it.tipo==='EPIC'||it.tipo==='FEATURE';
     const L=`<div class="gl" style="padding-left:${12+r.n*22}px">${r.tem?`<button class="btn s" style="border:0;background:none;padding:0 4px" data-a="gtog" data-id="${it.id}" aria-expanded="${!U.gFech.has(it.id)}" aria-label="${U.gFech.has(it.id)?'Expandir':'Recolher'} ${esc(it.titulo)}">${U.gFech.has(it.id)?'▸':'▾'}</button>`:'<span style="width:22px"></span>'}${atr?'<span title="Em atraso" aria-label="Em atraso" style="color:#DC2626;font-weight:700">⚠</span>':''}${ic(it.tipo,18)}<span style="color:var(--suave);font-size:12px">${codigo(it)}</span><button class="lk" style="text-decoration:none;${neg?'font-weight:700':''}${atr?';color:#991B1B;font-weight:700':''}" data-a="abrir" data-id="${it.id}" title="${esc(it.titulo)}">${esc(it.titulo)}</button>${!atr&&nAtr?`<span class="badge" title="${nAtr} em atraso">⚠ ${nAtr}</span>`:''}${it.resp[0]?av(it.resp[0],22):''}<span style="width:34px;text-align:right;font-size:12px;color:var(--suave)">${pc}%</span></div>`;
     let T='';
@@ -433,10 +435,10 @@ function gantt(b){
       if(sum)T=`<div class="gsum" style="left:${x}px;width:${w}px;background:${cor};color:${cor}"></div>${lab}${nAtr?`<span class="glab r" style="left:${x+w+8+100}px;display:none"></span>`:''}`;
       else{const own=!sp.der&&pode('edit');T=`<div class="gbar ${atr?'late':''} ${own?'mv':''}" data-g="${it.id}" style="left:${x}px;width:${w}px;background:${cor}" role="img" aria-label="${esc(it.titulo)}: ${dt}${atr?', '+atr+' dias de atraso':''}"><i style="width:${pc}%"></i><span>${pc}%</span>${own?'<b class="rz l" data-edge="l"></b><b class="rz r" data-edge="r"></b>':''}</div>${lab}`}}
     return`<div class="grow ${atr?'atr':''}">${L}<div class="gt" style="width:${W}px;background-size:${px*7}px 100%">${T}</div></div>`}).join('');
-  const nome=g.modo==='epics'?'Epic / Feature':'Projeto: '+(rows[0]?esc(rows[0].it.titulo):'');
+  const nome=item(g.epic)&&item(g.epic).boardId===b.id?'Projeto: '+esc(item(g.epic).titulo):'Todos os cards';
   return`<div class="gwrap" id="gw"><div class="gin" style="width:${430+W}px"><div class="ghead"><div class="gl">${nome}</div><div class="gtime" style="width:${W}px">${head}</div></div>${lin||'<p style="padding:30px;color:var(--suave)">Nenhum item para exibir.</p>'}
    <div class="gtoday" style="left:${430+X(h)+px/2}px"><em>Hoje</em></div></div></div>
-   <div class="linha" style="margin-top:10px;gap:16px;font-size:12px;color:var(--suave)">${['EPIC','FEATURE','USER_STORY','TASK'].map(t=>`<span>${ic(t,12)} ${INFO[t].n}</span>`).join('')}<span><i style="display:inline-block;width:14px;height:10px;border-radius:3px;background:repeating-linear-gradient(45deg,#DC2626 0 4px,#991B1B 4px 8px)"></i> Em atraso</span><span>Epic e Feature: datas calculadas pelos filhos · arraste a barra de Story/Task para mudar as datas, ou a ponta para redimensionar</span></div>`;
+   <div class="linha" style="margin-top:10px;gap:16px;font-size:12px;color:var(--suave)">${['EPIC','FEATURE','USER_STORY','TASK','BUG'].map(t=>`<span>${ic(t,12)} ${INFO[t].n}</span>`).join('')}<span><i style="display:inline-block;width:14px;height:10px;border-radius:3px;background:repeating-linear-gradient(45deg,#DC2626 0 4px,#991B1B 4px 8px)"></i> Em atraso</span><span>Epic e Feature: datas calculadas pelos filhos · arraste a barra de Story/Task para mudar as datas, ou a ponta para redimensionar</span></div>`;
 }
 /* Arrastar barras do Gantt */
 let gd=null;
@@ -508,7 +510,6 @@ document.addEventListener('click',async e=>{
     case'bkt':{const s=U.backAberto;s.has(id)?s.delete(id):s.add(id);render();break}
     case'bkall':U.backAberto=new Set(S.items.filter(i=>i.boardId===board().id&&filhosDe(i.id).length).map(i=>i.id));render();break;
     case'bknone':U.backAberto=new Set();render();break;
-    case'gmodo':gcfg().modo=id;U.gFech=new Set();U.gFocus=true;R();break;
     case'gzoom':gcfg().zoom=id;U.gFocus=true;R();break;
     case'ghoje':U.gFocus=true;render();break;
     case'gtog':{const F=U.gFech||(U.gFech=new Set());F.has(id)?F.delete(id):F.add(id);render();break}
@@ -526,7 +527,7 @@ document.addEventListener('change',async e=>{
     if(f.size>5e6){U.imp.buf=null;U.imp.nome='';U.imp.res={falha:'O arquivo tem mais de 5 MB.'};render();return}
     U.imp.buf=await f.arrayBuffer();U.imp.nome=f.name;await enviarPlanilha(true);return}
   if(k==='u-papel'){await api('PATCH',`/api/usuarios/${id}`,{papel:el.value});render();return}
-  if(k==='gproj'){gcfg().proj=el.value;U.gFech=new Set();U.gFocus=true;R();return}
+  if(k==='gepic'){gcfg().epic=el.value;U.gFech=new Set();U.gFocus=true;R();return}
   if(k==='fresp'){U.filtro.resp=el.value;render();return}
   if(k==='fprio'){U.filtro.prio=el.value;render();return}
   if(k==='fexp'){S.ui.expand=el.value==='1';U.exp={};R();return}

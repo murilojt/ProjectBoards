@@ -97,8 +97,7 @@ As regras são validadas nos serviços (backend), não só escondidas na interfa
 
 Aba **Gantt** no board, em dois modos:
 
-- **Epics e Features**: Epic como barra-resumo e suas Features abaixo.
-- **Projeto (Feature)**: escolha uma Feature; User Stories são as entregas e as Tasks aparecem dentro delas.
+- Visão única (no `quadros-js` e na demo): todos os cards em hierarquia (Epic › Feature › User Story › Task/Bug), com filtro por **Epic** no topo para ver só um projeto.
 
 Datas vêm dos campos padrão **Data de início** e **Data de entrega** (criados pelo `npm run db:seed`; rode-o novamente em bancos existentes). Epic e Feature têm as datas **calculadas** a partir dos filhos. Arraste a barra de Story/Task para mover, ou a ponta para redimensionar; itens sem datas mostram "definir datas". Itens **em atraso** (Story/Task não concluídos com entrega anterior a hoje) ficam em vermelho listrado, com ⚠, linha rosada, "N dias de atraso" e contagem nos itens pai. Zoom Semana/Mês/Trimestre, botão Hoje e Expandir/Recolher tudo. A demo (`docs/index.html`) tem a mesma visão.
 

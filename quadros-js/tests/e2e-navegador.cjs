@@ -46,7 +46,7 @@ const assert = require("node:assert/strict");
 
   // Gantt: story atrasada em destaque e arrasto da barra grava as datas
   await page.click('[data-a="visao"][data-id="gantt"]');
-  await page.click('[data-a="gmodo"][data-id="projeto"]'); await page.waitForSelector(".gbar");
+  await page.waitForSelector(".gbar");
   assert.equal(await page.locator(".gbar.late").count(), 2);
   const bx = await page.locator(".gbar.mv").first().boundingBox();
   await page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await page.mouse.down();
