@@ -135,7 +135,7 @@ function cardHTML(it,b){
 function doNivel(b){
   const f=U.filtro;
   return S.items.filter(i=>i.boardId===b.id&&(S.ui.nivel==='USER_STORY'?(i.tipo==='USER_STORY'||(i.tipo==='BUG'&&!i.parent)):i.tipo===S.ui.nivel)
-   &&(!f.q||(i.titulo+codigo(i)).toLowerCase().includes(f.q.toLowerCase()))&&(!f.resp||i.resp.includes(f.resp))&&(!f.prio||i.campos.f_prio===f.prio));
+   &&(!f.q||(i.titulo+codigo(i)).toLowerCase().includes(f.q.toLowerCase()))&&(!f.resp||i.resp.includes(f.resp))&&(!f.prio||i.campos.f_prio===f.prio)&&(!epicSel(b)||noEpic(i,epicSel(b))));
 }
 
 /* ===== Páginas ===== */
@@ -175,7 +175,7 @@ function boardPage(){
    <button class="btn" data-a="visao" data-id="backlog">Ver como backlog</button><button class="btn" data-a="config">⚙ Personalizar</button>
    <button class="btn p" data-a="novo" ${pode('edit')?'':'disabled'}>＋ Novo ${rot}</button></div>
   ${v==='gantt'?ganttBar(b):''}<div class="linha" style="margin-bottom:16px;${v==='gantt'||v==='cronograma'?'display:none':''}"><input class="c" id="fq" data-in="fq" placeholder="Buscar neste board…" aria-label="Buscar neste board" value="${esc(U.filtro.q)}">
-   ${v==='lista'?epicSelect(b):''}
+   ${v==='lista'||v==='board'?epicSelect(b):''}
    <select class="c" data-in="fresp" aria-label="Responsável"><option value="">Responsável: todos</option>${S.users.map(u=>`<option value="${u.id}" ${U.filtro.resp===u.id?'selected':''}>${esc(u.nome)}</option>`).join('')}</select>
    <select class="c" data-in="fprio" aria-label="Prioridade"><option value="">Prioridade: todas</option>${prios.map(p=>`<option ${U.filtro.prio===p?'selected':''}>${p}</option>`).join('')}</select>
    <select class="c" data-in="fexp" aria-label="Mostrar filhos"><option value="1" ${S.ui.expand?'selected':''}>Mostrar filhos: expandidos</option><option value="0" ${S.ui.expand?'':'selected'}>Mostrar filhos: recolhidos</option></select>
