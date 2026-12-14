@@ -311,6 +311,14 @@ function lerEditor(c,raiz,id){
 }
 
 /* ===== Diálogos ===== */
+function paiSel(it,ed){const t=PAI[it.tipo],cand=S.items.filter(i=>i.boardId===it.boardId&&i.tipo===t).sort((a,z)=>a.num-z.num);
+  return`<div class="linha" style="margin:12px 0 0;gap:8px;flex-wrap:nowrap"><label class="r" for="d-pai" style="margin:0;white-space:nowrap">Pai (${INFO[t].n})</label><select class="c" id="d-pai" data-in="d-pai" style="flex:1;min-width:0" ${ed?'':'disabled'}><option value="">Sem pai</option>${cand.map(c=>`<option value="${c.id}" ${c.id===it.parent?'selected':''}>${codigo(c)} · ${esc(c.titulo)}</option>`).join('')}</select></div>`}
+function vincSel(it,tf){const grupos=tf.map(t=>{const l=S.items.filter(i=>i.boardId===it.boardId&&i.tipo===t&&i.parent!==it.id).sort((a,z)=>(!!a.parent-!!z.parent)||a.num-z.num);
+  return l.length?`<optgroup label="${INFO[t].p}">${l.map(i=>`<option value="${i.id}">${codigo(i)} · ${esc(i.titulo)}${i.parent?` — hoje em ${codigo(item(i.parent))}`:' — sem pai'}</option>`).join('')}</optgroup>`:''}).join('');
+  return grupos?`<select class="c" data-in="d-vinc" aria-label="Vincular item existente" style="margin-top:8px;max-width:100%"><option value="">＋ Vincular ${tf.map(t=>INFO[t].n).join(' / ')} existente…</option>${grupos}</select>`:''}
+async function setPai(id,paiId){const it=item(id),pai=paiId?item(paiId):null;if(!it)return;
+  if(pai&&PAI[it.tipo]!==pai.tipo){toast(`${INFO[it.tipo].n} não pode ficar dentro de ${INFO[pai.tipo].n}: a hierarquia não permite.`);render();return}
+  const r=await api('PATCH',`/api/cards/${id}`,{parent:paiId||null});if(!r.erro)toast(pai?`Vinculado a ${codigo(pai)}.`:'Vínculo removido.');render()}
 function detalhe(){
   const it=item(U.card);if(!it){U.card=null;return''}
   const b=S.boards.find(x=>x.id===it.boardId),fs=filhosDe(it.id),tf=FILHOS[it.tipo]||[],ed=pode('edit');
@@ -332,10 +340,12 @@ function detalhe(){
    <div class="mb"><div>${U.erro?`<div class="err" role="alert">${esc(U.erro)}</div>`:''}
     ${trilha.length?`<nav aria-label="Hierarquia" class="linha" style="gap:6px;color:var(--suave);font-size:13px">${trilha.map(t=>`${ic(t.tipo)}<button class="lk" style="flex:none" data-a="abrir" data-id="${t.id}">${codigo(t)} ${esc(t.titulo)}</button> ›`).join(' ')} ${ic(it.tipo)} <b style="color:var(--texto)">${codigo(it)}</b></nav>`:''}
     <label for="d-tit" style="position:absolute;left:-9999px">Título</label><input class="t" id="d-tit" data-in="d-tit" value="${esc(it.titulo)}" ${ed?'':'disabled'}>
+    ${PAI[it.tipo]?paiSel(it,ed):''}
     <label class="r" for="d-desc">Descrição</label><textarea class="c" rows="4" id="d-desc" data-in="d-desc" placeholder="Adicione uma descrição…" ${ed?'':'disabled'}>${esc(it.desc)}</textarea>
     ${tf.length?`<div class="linha" style="margin:22px 0 8px"><b style="font-size:15px">Itens filhos</b><span style="color:var(--suave)">${feitos} de ${fs.length} concluídos</span><span class="sp"></span>${ed?tf.map(t=>`<button class="btn s" style="border:0;color:var(--marca)" data-a="addf2" data-id="${it.id}" data-t="${t}">＋ ${INFO[t].n}</button>`).join(''):''}</div>
      <div class="bar" role="progressbar" aria-valuenow="${pct(it)}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso dos filhos"><i style="width:${pct(it)}%"></i></div>
-     <ul style="padding:0;margin:8px 0 0;list-style:none">${fs.map(f=>{const ok=cat(f)==='CONCLUIDO';return`<li class="linha" style="padding:8px 0;border-bottom:1px solid var(--borda);flex-wrap:nowrap">${ic(f.tipo,18)}<button class="lk ${ok?'feito':''}" data-a="abrir" data-id="${f.id}">${esc(f.titulo)}</button><span class="chip">${esc(col(b,f.col)?.nome)}</span>${f.resp[0]?av(f.resp[0]):''}</li>`}).join('')||'<li style="color:var(--suave);padding:10px 0">Nenhum item filho ainda.</li>'}</ul>`:''}
+     ${ed?vincSel(it,tf):''}
+     <ul style="padding:0;margin:8px 0 0;list-style:none">${fs.map(f=>{const ok=cat(f)==='CONCLUIDO';return`<li class="linha" style="padding:8px 0;border-bottom:1px solid var(--borda);flex-wrap:nowrap">${ic(f.tipo,18)}<button class="lk ${ok?'feito':''}" data-a="abrir" data-id="${f.id}">${esc(f.titulo)}</button><span class="chip">${esc(col(b,f.col)?.nome)}</span>${f.resp[0]?av(f.resp[0]):''}${ed?`<button class="btn s" style="border:0;color:var(--suave)" data-a="desv" data-id="${f.id}" title="Desvincular de ${codigo(it)}" aria-label="Desvincular ${esc(f.titulo)}">✕</button>`:''}</li>`}).join('')||'<li style="color:var(--suave);padding:10px 0">Nenhum item filho ainda.</li>'}</ul>`:''}
     <div class="tabs" role="tablist" style="margin:22px 0 12px;width:fit-content">${[['com',`Comentários (${it.coms.length})`],['hist','Histórico'],['anx','Anexos']].map(([k,n])=>`<button role="tab" aria-selected="${U.aba===k}" class="${U.aba===k?'on':''}" data-a="aba" data-id="${k}">${n}</button>`).join('')}</div>${aba}</div>
    <aside aria-label="Campos">${camposHTML}<div style="margin-top:24px;padding-top:12px;border-top:1px solid var(--borda);font-size:12px;color:var(--suave)">
     ${ed?(U.confirm?`<div class="err" style="color:#7f1d1d">${fs.length?`Este item tem ${fs.length} filho(s). O que fazer com eles?`:'Excluir este item?'}<div style="display:grid;gap:6px;margin-top:8px">${fs.length?`<button class="btn d" data-a="exc" data-id="filhos">Excluir item e filhos</button><button class="btn" data-a="exc" data-id="desv">Excluir e desvincular filhos</button>`:`<button class="btn d" data-a="exc" data-id="desv">Excluir</button>`}<button class="btn" data-a="nconf">Cancelar</button></div></div>`:`<button class="lk" style="color:#DC2626;flex:none" data-a="conf">🗑 Excluir card</button>`):''}
@@ -500,6 +510,7 @@ document.addEventListener('click',async e=>{
     case'limpar':U.filtro[id]='';render();break;
     case'novo':{const n=S.ui.nivel,tp=S.ui.visao==='backlog'?TIPOS:n==='USER_STORY'?['USER_STORY','BUG']:[n];U.dialog={t:'novo',tipos:tp,tipo:tp[0],col:board().colunas[0].id};render();break}
     case'addf':{const it=item(id),tp=FILHOS[it.tipo];U.dialog={t:'novo',tipos:tp,tipo:tp[0],parent:id,col:board().colunas[0].id};render();break}
+    case'desv':await setPai(id,null);break;
     case'addf2':{U.dialog={t:'novo',tipos:[el.dataset.t],tipo:el.dataset.t,parent:id,col:board().colunas[0].id};render();break}
     case'cdlg':U.dialog=null;render();break;
     case'config':U.dialog={t:'config'};render();break;
@@ -550,6 +561,8 @@ document.addEventListener('change',async e=>{
   const it=item(U.card);if(!it||!pode('edit'))return;
   if(k==='d-tit'){if(el.value.trim()&&el.value!==it.titulo)await api('PATCH',`/api/cards/${it.id}`,{titulo:el.value});render();return}
   if(k==='d-desc'){if(el.value!==it.desc)await api('PATCH',`/api/cards/${it.id}`,{desc:el.value});render();return}
+  if(k==='d-pai'){await setPai(it.id,el.value);return}
+  if(k==='d-vinc'){if(el.value)await setPai(el.value,it.id);return}
   if(k==='d-st'){await mover(it.id,el.value);U.erro='';render();return}
   if(k==='d-resp'){await api('PATCH',`/api/cards/${it.id}`,{resp:[...document.querySelectorAll('#d-resp input:checked')].map(i=>i.value)});render();return}
   if(k==='d-campo'){const c=S.campos.find(x=>x.id===id);const v=lerEditor(c,document,`d-${id}`);U.erro=await setCampo(it,c,v);render()}
