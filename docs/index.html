@@ -339,7 +339,7 @@ async function setCampos(id,campos){const it=item(id);if(!it)return{erro:'Card n
    Este mesmo arquivo roda no quadros-js e na demo. */
 
 const CR_SIT = { atraso: "Em atraso", andamento: "Em andamento", planejado: "Planejado", concluido: "Concluído", semdatas: "Sem datas" };
-const crTipoOrd = (t) => ["EPIC", "FEATURE", "USER_STORY", "TASK", "BUG"].indexOf(t);
+const crTipoOrd = (t) => ["INITIATIVE", "EPIC", "FEATURE", "USER_STORY", "TASK", "BUG"].indexOf(t);
 
 function crDiasUteis(a, b) {
   let n = 0;
@@ -350,7 +350,7 @@ function crDiasUteis(a, b) {
 
 /** Situação do card: { k, txt }. */
 function crSit(it) {
-  const sp = spanDe(it), h = hoje(), pai = it.tipo === "EPIC" || it.tipo === "FEATURE";
+  const sp = spanDe(it), h = hoje(), pai = ["INITIATIVE", "EPIC", "FEATURE"].includes(it.tipo);
   const fechado = pai ? filhosDe(it.id).length > 0 && pctG(it) === 100 : cat(it) === "CONCLUIDO";
   if (fechado) {
     const ent = it.campos.f_conc;
@@ -409,7 +409,7 @@ function cronograma(b) {
   const temCampo = (it, id) => camposDe(it.tipo, b).some((x) => x.id === id);
   const dataCel = (it, campo, sp, pai) => {
     const v = it.campos[campo] || "";
-    const calc = (it.tipo === "EPIC" || it.tipo === "FEATURE") && pai;
+    const calc = (["INITIATIVE", "EPIC", "FEATURE"].includes(it.tipo)) && pai;
     if (calc || !temCampo(it, campo)) {
       const t = sp ? (campo === "f_ini" ? sp.ini : sp.fim) : "";
       return `<span class="cr-calc" title="${calc ? "Calculado a partir dos itens filhos" : ""}">${t ? fmtData(t) : "—"}</span>`;
@@ -417,9 +417,9 @@ function cronograma(b) {
     return `<input type="date" class="c cr-d" data-in="cr-data" data-id="${it.id}" data-campo="${campo}" value="${esc(v)}" ${ed ? "" : "disabled"} aria-label="${campo === "f_ini" ? "Data de início" : "Data fim"} de ${esc(it.titulo)}">`;
   };
   const corpo = rows.map(({ it, n, tem }) => {
-    const sp = spanDe(it), s = crSit(it), pai = tem && (it.tipo === "EPIC" || it.tipo === "FEATURE");
+    const sp = spanDe(it), s = crSit(it), pai = tem && (["INITIATIVE", "EPIC", "FEATURE"].includes(it.tipo));
     const comFilhosDatas = pai && filhosDe(it.id).some((f) => spanDe(f));
-    const aberto = !c.fech.has(it.id), neg = it.tipo === "EPIC" || it.tipo === "FEATURE";
+    const aberto = !c.fech.has(it.id), neg = ["INITIATIVE", "EPIC", "FEATURE"].includes(it.tipo);
     const dur = sp ? crDiasUteis(sp.ini, sp.fim) : null, pc = pctG(it);
     const col = S.boards.find((x) => x.id === it.boardId)?.colunas.find((x) => x.id === it.col);
     return `<tr class="cr-l ${s.k === "atraso" && s.txt.startsWith("⚠") ? "cr-atr" : ""}">
@@ -436,7 +436,7 @@ function cronograma(b) {
   return `${cronogramaBar(b)}<div class="painel" style="overflow:auto"><table class="cr-tab"><caption style="position:absolute;left:-9999px">Cronograma do board</caption>
     <thead><tr><th>Item</th><th>Responsável</th><th>Status</th><th>Início</th><th>Fim</th><th class="cr-n">Duração</th><th class="cr-n">Entrega</th><th>Situação</th><th>Progresso</th></tr></thead>
     <tbody>${corpo || `<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--suave)">${c.sit || c.resp ? "Nenhum item com esse filtro." : "Este board ainda não tem cards."}</td></tr>`}</tbody></table></div>
-    <p style="font-size:12px;color:var(--suave)">Duração em dias úteis. Datas de Epics e Features são calculadas a partir dos itens filhos; nos demais, edite direto na tabela.</p>`;
+    <p style="font-size:12px;color:var(--suave)">Duração em dias úteis. Datas de Initiatives, Epics e Features são calculadas a partir dos itens filhos; nos demais, edite direto na tabela.</p>`;
 }
 
 /* eventos próprios da visão */
@@ -467,11 +467,11 @@ document.addEventListener("change", async (e) => {
 <script>
 "use strict";
 /* ===== Constantes ===== */
-const TIPOS=['EPIC','FEATURE','USER_STORY','TASK','BUG'];
-const INFO={EPIC:{n:'Epic',p:'Epics',l:'E',c:'#C2410C'},FEATURE:{n:'Feature',p:'Features',l:'F',c:'#7C3AED'},USER_STORY:{n:'User Story',p:'User Stories',l:'S',c:'#2563EB'},TASK:{n:'Task',p:'Tasks',l:'T',c:'#B7791F'},BUG:{n:'Bug',p:'Bugs',l:'B',c:'#DC2626'}};
-const PAI={FEATURE:'EPIC',USER_STORY:'FEATURE',TASK:'USER_STORY',BUG:'USER_STORY'};
-const FILHOS={EPIC:['FEATURE'],FEATURE:['USER_STORY'],USER_STORY:['TASK','BUG']};
-const NIVEIS=[['EPIC','Iniciativas grandes, várias sprints'],['FEATURE','Entregas que compõem um Epic'],['USER_STORY','Itens da sprint · Tasks e Bugs dentro']];
+const TIPOS=['INITIATIVE','EPIC','FEATURE','USER_STORY','TASK','BUG'];
+const INFO={INITIATIVE:{n:'Initiative',p:'Initiatives',l:'I',c:'#0E7490'},EPIC:{n:'Epic',p:'Epics',l:'E',c:'#C2410C'},FEATURE:{n:'Feature',p:'Features',l:'F',c:'#7C3AED'},USER_STORY:{n:'User Story',p:'User Stories',l:'S',c:'#2563EB'},TASK:{n:'Task',p:'Tasks',l:'T',c:'#B7791F'},BUG:{n:'Bug',p:'Bugs',l:'B',c:'#DC2626'}};
+const PAI={EPIC:'INITIATIVE',FEATURE:'EPIC',USER_STORY:'FEATURE',TASK:'USER_STORY',BUG:'USER_STORY'};
+const FILHOS={INITIATIVE:['EPIC'],EPIC:['FEATURE'],FEATURE:['USER_STORY'],USER_STORY:['TASK','BUG']};
+const NIVEIS=[['INITIATIVE','Direcionadores estratégicos que agrupam Epics'],['EPIC','Iniciativas grandes, várias sprints'],['FEATURE','Entregas que compõem um Epic'],['USER_STORY','Itens da sprint · Tasks e Bugs dentro']];
 const TIPOS_DADO={TEXTO_CURTO:'Texto curto',TEXTO_LONGO:'Texto longo',NUMERO:'Número',DATA:'Data',LISTA:'Lista',MULTISSELECAO:'Multisseleção',USUARIO:'Usuário',CHECKBOX:'Checkbox',MOEDA:'Moeda',URL:'URL',FORMULA:'Fórmula'};
 const CATS={PENDENTE:'Pendente',EM_PROGRESSO:'Em progresso',CONCLUIDO:'Concluído'};
 const PAPEIS={ADMIN:'Administrador',MEMBRO:'Membro',LEITOR:'Leitor'};
@@ -522,9 +522,9 @@ function seed(){
   const campos=[
     {id:'f_prio',nome:'Prioridade',tipo:'LISTA',opcoes:['Alta','Média','Baixa'],sistema:true,card:true,tipos:Object.fromEntries(TIPOS.map(t=>[t,{ativo:true,obrig:false}]))},
     {id:'f_pts',nome:'Story points',tipo:'NUMERO',sistema:true,card:true,tipos:{EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false},BUG:{ativo:true,obrig:false}}},
-    {id:'f_ini',nome:'Data de início',tipo:'DATA',sistema:true,card:true,tipos:{EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false},BUG:{ativo:true,obrig:false}}},
-    {id:'f_ent',nome:'Data fim',tipo:'DATA',sistema:true,card:true,tipos:{EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false},BUG:{ativo:true,obrig:false}}},
-    {id:'f_conc',nome:'Data de entrega',tipo:'DATA',sistema:true,card:true,tipos:{USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false},BUG:{ativo:true,obrig:false}}},
+    {id:'f_ini',nome:'Data de início',tipo:'DATA',sistema:true,card:true,tipos:{INITIATIVE:{ativo:true,obrig:false},EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false},BUG:{ativo:true,obrig:false}}},
+    {id:'f_ent',nome:'Data fim',tipo:'DATA',sistema:true,card:true,tipos:{INITIATIVE:{ativo:true,obrig:false},EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false},BUG:{ativo:true,obrig:false}}},
+    {id:'f_conc',nome:'Data de entrega',tipo:'DATA',sistema:true,card:true,tipos:{INITIATIVE:{ativo:true,obrig:false},EPIC:{ativo:true,obrig:false},FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false},TASK:{ativo:true,obrig:false},BUG:{ativo:true,obrig:false}}},
     {id:'f_prz',nome:'Prazo estourado',tipo:'FORMULA',expr:'[Data fim] < HOJE() E [Status] != "Concluído"',card:true,tipos:{FEATURE:{ativo:true,obrig:false},USER_STORY:{ativo:true,obrig:false}}},
   ];
   const boards=[];const items=[];
@@ -562,6 +562,10 @@ if(!S||!S.boards)S=seed();
   falta('f_ini','Data de início',['EPIC','FEATURE','USER_STORY','TASK','BUG'],'f_ent');
   falta('f_ent','Data fim',['EPIC','FEATURE','USER_STORY','TASK','BUG'],'f_conc');
   for(const id of['f_ini','f_ent','f_conc']){const c=S.campos.find(x=>x.id===id);if(c)for(const t of['EPIC','FEATURE','USER_STORY','TASK','BUG'])if(!c.tipos[t])c.tipos[t]={ativo:true,obrig:false}}
+})();
+(function migrarInitiative(){ /* estados salvos antes do nível Initiative: ele passa a ter Prioridade e as datas (uma única vez) */
+  if(S._ini)return;S._ini=true;
+  for(const id of['f_prio','f_ini','f_ent','f_conc']){const c=S.campos.find(x=>x.id===id);if(c&&!c.tipos.INITIATIVE)c.tipos.INITIATIVE={ativo:true,obrig:false}}
 })();
 const U={page:'board',nivelOpen:false,exp:{},dialog:null,card:null,filtro:{q:'',resp:'',prio:''},aba:'com',confirm:false,backAberto:null,drag:null,erro:''};
 const salvar=()=>{try{localStorage.setItem(CHAVE,JSON.stringify(S))}catch{}};
@@ -679,7 +683,7 @@ function topo(){
 function boardPage(){
   const b=board(),n=S.ui.nivel,v=S.ui.visao;
   const rot=n==='USER_STORY'?'User Story':INFO[n].n;
-  const dica={EPIC:'Cada Epic lista suas Features',FEATURE:'Cada Feature lista suas User Stories',USER_STORY:'Cada User Story lista suas Tasks e Bugs'}[n];
+  const dica={INITIATIVE:'Cada Initiative lista seus Epics',EPIC:'Cada Epic lista suas Features',FEATURE:'Cada Feature lista suas User Stories',USER_STORY:'Cada User Story lista suas Tasks e Bugs'}[n];
   const prios=['Alta','Média','Baixa'];
   let corpo='';
   if(v==='board'){const cards=doNivel(b);corpo=`<div class="cols">${b.colunas.map(c=>{const l=cards.filter(x=>x.col===c.id).sort((a,z)=>a.ordem-z.ordem);const x=c.wip&&l.length>c.wip;
@@ -704,16 +708,16 @@ function boardPage(){
 }
 function backlog(b){
   const todos=S.items.filter(i=>i.boardId===b.id);const filhos=p=>todos.filter(i=>i.parent===p);
-  const abertos=U.backAberto||(U.backAberto=new Set(todos.filter(i=>i.tipo==='EPIC').map(i=>i.id)));
+  const abertos=U.backAberto||(U.backAberto=new Set(todos.filter(i=>i.tipo==='INITIATIVE'||i.tipo==='EPIC').map(i=>i.id)));
   const raiz=todos.filter(i=>!i.parent);
   const lin=raiz.flatMap(i=>rec(i,0));
   function rec(i,n){const ab=abertos.has(i.id),tem=filhos(i.id).length;const self=linhasLinha(i,n,ab,tem);return[self,...(ab?filhos(i.id).flatMap(f=>rec(f,n+1)):[])]}
-  function linhasLinha(i,n,ab,tem){const ok=cat(i)==='CONCLUIDO',pc=tem?pct(i):ok?100:0,neg=i.tipo==='EPIC'||i.tipo==='FEATURE';
+  function linhasLinha(i,n,ab,tem){const ok=cat(i)==='CONCLUIDO',pc=tem?pct(i):ok?100:0,neg=i.tipo==='INITIATIVE'||i.tipo==='EPIC'||i.tipo==='FEATURE';
     return`<li class="bk" draggable="${pode('edit')}" data-bk="${i.id}" style="list-style:none"><div class="linha" style="gap:8px;padding-left:${n*22}px;flex-wrap:nowrap;min-width:0">${tem?`<button class="btn s" style="border:0;background:none" data-a="bkt" data-id="${i.id}" aria-expanded="${ab}" aria-label="${ab?'Recolher':'Expandir'} ${esc(i.titulo)}">${ab?'▾':'▸'}</button>`:'<span style="width:30px"></span>'}${ic(i.tipo,18)}<span style="color:var(--suave);font-size:12px">${codigo(i)}</span><button class="lk" style="text-decoration:none;${neg?'font-weight:700':''}" data-a="abrir" data-id="${i.id}">${esc(i.titulo)}</button></div>
      <span class="chip" style="width:fit-content">${esc(col(b,i.col)?.nome)}</span>${i.resp[0]?av(i.resp[0]):'<span></span>'}<span style="color:var(--suave);font-size:12px">${i.campos.f_pts!=null?i.campos.f_pts+' pts':''}</span>
      <span class="linha" style="gap:8px;flex-wrap:nowrap"><span class="bar" style="flex:1" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso de ${esc(i.titulo)}"><i style="width:${pc}%"></i></span><span style="font-size:12px;color:var(--suave);width:34px;text-align:right">${pc}%</span></span></li>`}
   return`<div class="linha" style="margin-bottom:14px"><h1>Backlog · ${esc(b.nome)}</h1><span class="sp"></span><button class="btn" data-a="bkall">Expandir tudo</button><button class="btn" data-a="bknone">Recolher tudo</button>
-   <select class="c" data-in="bknivel" aria-label="Nível inicial"><option value="EPIC">Nível inicial: Epics</option><option value="FEATURE">Nível inicial: Features</option><option value="USER_STORY">Nível inicial: User Stories</option></select>
+   <select class="c" data-in="bknivel" aria-label="Nível inicial"><option value="INITIATIVE">Nível inicial: Initiatives</option><option value="EPIC">Nível inicial: Epics</option><option value="FEATURE">Nível inicial: Features</option><option value="USER_STORY">Nível inicial: User Stories</option></select>
    <button class="btn" data-a="visao" data-id="board">Ver como board</button><button class="btn p" data-a="novo" ${pode('edit')?'':'disabled'}>＋ Novo item</button></div>
    <div class="painel" style="overflow:hidden"><div class="bk" style="background:var(--fundo);font-size:12px;text-transform:uppercase;color:var(--suave)"><span>Item</span><span>Status</span><span></span><span>Pontos</span><span>Progresso</span></div><ul style="margin:0;padding:0">${lin.join('')||'<p style="padding:30px;text-align:center;color:var(--suave)">Nenhum item.</p>'}</ul></div>
    <p style="font-size:12px;color:var(--suave)">Dica: arraste um item sobre outro para mudar o vínculo (só quando a hierarquia permite).</p>`;
@@ -821,7 +825,7 @@ function dlgConfig(){
    <button class="btn" data-a="addcol" ${pode('edit')?'':'disabled'}>＋ Adicionar coluna</button>
    <h3>Campos visíveis neste board</h3><p class="mini">O administrador define quais campos existem em cada tipo; aqui você escolhe o que aparece neste board.</p>
    ${S.campos.map(c=>`<div class="linha" style="margin-bottom:4px"><span style="flex:1">${esc(c.nome)}</span><label class="fl2"><label><input type="checkbox" data-in="vis-form" data-id="${c.id}" ${visForm(b,c)?'checked':''}>Formulário</label><label><input type="checkbox" data-in="vis-card" data-id="${c.id}" ${visCard(b,c)?'checked':''}>No card</label></label></div>`).join('')}
-   <h3>Tipos de card e hierarquia</h3><p class="linha" style="gap:6px">${ic('EPIC')}Epic › ${ic('FEATURE')}Feature › ${ic('USER_STORY')}User Story › ${ic('TASK')}Task / ${ic('BUG')}Bug</p>
+   <h3>Tipos de card e hierarquia</h3><p class="linha" style="gap:6px">${ic('INITIATIVE')}Initiative › ${ic('EPIC')}Epic › ${ic('FEATURE')}Feature › ${ic('USER_STORY')}User Story › ${ic('TASK')}Task / ${ic('BUG')}Bug</p>
    <p class="mini">Regras e automações · Permissões: em breve.</p></div></div>`;
 }
 function dlgBoard(){return`<div class="ov" data-a="cdlg"><form class="md sm" data-form="nboard" data-stop role="dialog" aria-modal="true" aria-label="Novo board" style="padding:22px"><h2 style="margin-top:0">Novo board</h2>${U.dialog.erro?`<div class="err" role="alert">${esc(U.dialog.erro)}</div>`:''}<label class="r" for="nb-n">Nome</label><input class="c" style="width:100%" id="nb-n" required><label class="r" for="nb-p">Prefixo dos IDs (2 a 6 letras)</label><input class="c" id="nb-p" maxlength="6" required><div class="linha" style="justify-content:flex-end;margin-top:18px"><button type="button" class="btn" data-a="cdlg">Cancelar</button><button class="btn p">Criar board</button></div></form></div>`}
@@ -833,16 +837,19 @@ const GPX={semana:26,mes:8,trimestre:3};
 function proprio(it){const a=it.campos.f_ini,z=it.campos.f_ent;if(!a&&!z)return null;const i=a||z,f=z||a;return i<=f?{ini:i,fim:f,der:false}:{ini:f,fim:i,der:false}}
 function juntar(l){return l.length?{ini:l.reduce((m,x)=>x.ini<m?x.ini:m,l[0].ini),fim:l.reduce((m,x)=>x.fim>m?x.fim:m,l[0].fim),der:true}:null}
 function spanDe(it){const fs=()=>filhosDe(it.id).filter(f=>f.tipo!=='BUG').map(spanDe).filter(Boolean);
-  if(it.tipo==='EPIC'||it.tipo==='FEATURE')return juntar(fs())||proprio(it);
+  if(['INITIATIVE','EPIC','FEATURE'].includes(it.tipo))return juntar(fs())||proprio(it);
   if(it.tipo==='USER_STORY')return proprio(it)||juntar(fs());return proprio(it)}
 function diasAtraso(it){const sp=spanDe(it);if(!sp||cat(it)==='CONCLUIDO'||(it.tipo!=='TASK'&&it.tipo!=='USER_STORY'))return 0;const h=hoje();return sp.fim<h?diffI(sp.fim,h):0}
 function contaAtrasos(it){const fs=filhosDe(it.id).filter(f=>f.tipo!=='BUG');const dos=fs.reduce((t,f)=>t+contaAtrasos(f),0);const p=diasAtraso(it)>0?1:0;return it.tipo==='USER_STORY'&&dos>0?dos:p+dos}
 function pctG(it){const f=filhosDe(it.id).filter(x=>x.tipo!=='BUG'||it.tipo==='USER_STORY');if(!f.length)return cat(it)==='CONCLUIDO'?100:0;return Math.round(f.filter(x=>cat(x)==='CONCLUIDO').length/f.length*100)}
-const epicSel=b=>{const e=item(gcfg().epic);return e&&e.boardId===b.id&&e.tipo==='EPIC'?e.id:''};
+const epicSel=b=>{const e=item(gcfg().epic);return e&&e.boardId===b.id&&(e.tipo==='EPIC'||e.tipo==='INITIATIVE')?e.id:''};
 const noEpic=(it,id)=>{for(let x=it;x;x=x.parent?item(x.parent):null)if(x.id===id)return true;return false};
-const epicSelect=b=>{const sel=epicSel(b),eps=S.items.filter(i=>i.boardId===b.id&&i.tipo==='EPIC').sort((a,z)=>a.num-z.num);
-  return`<label class="linha" style="gap:6px">Epic: <select class="c" data-in="gepic" aria-label="Filtrar por Epic" style="min-width:300px"><option value="">Todos os epics (${eps.length})</option>${eps.map(e=>`<option value="${e.id}" ${e.id===sel?'selected':''}>${codigo(e)} · ${esc(e.titulo)}</option>`).join('')}</select></label>`};
-const COR={EPIC:'#C2410C',FEATURE:'#7C3AED',USER_STORY:'#2563EB',TASK:'#B7791F',BUG:'#DC2626'};
+const epicSelect=b=>{const sel=epicSel(b),ord=(a,z)=>a.num-z.num,its=S.items.filter(i=>i.boardId===b.id&&(i.tipo==='INITIATIVE'||i.tipo==='EPIC'));
+  const inis=its.filter(i=>i.tipo==='INITIATIVE').sort(ord),eps=its.filter(i=>i.tipo==='EPIC').sort(ord);
+  const op=(e,rec)=>`<option value="${e.id}" ${e.id===sel?'selected':''}>${rec?'\u2003':''}${codigo(e)} · ${esc(e.titulo)}${e.tipo==='INITIATIVE'?' (Initiative)':''}</option>`;
+  const lista=inis.flatMap(i=>[op(i,0),...eps.filter(e=>e.parent===i.id).map(e=>op(e,1))]).concat(eps.filter(e=>!inis.some(i=>i.id===e.parent)).map(e=>op(e,0)));
+  return`<label class="linha" style="gap:6px">${inis.length?'Initiative / Epic':'Epic'}: <select class="c" data-in="gepic" aria-label="Filtrar por ${inis.length?'Initiative ou Epic':'Epic'}" style="min-width:250px;max-width:300px"><option value="">${inis.length?`Todas (${its.length})`:`Todos os epics (${eps.length})`}</option>${lista.join('')}</select></label>`};
+const COR={INITIATIVE:'#0E7490',EPIC:'#C2410C',FEATURE:'#7C3AED',USER_STORY:'#2563EB',TASK:'#B7791F',BUG:'#DC2626'};
 function ganttRows(b){
   const g=gcfg(),F=U.gFech||(U.gFech=new Set()),rows=[];
   const ord=(a,z)=>TIPOS.indexOf(a.tipo)-TIPOS.indexOf(z.tipo)||a.num-z.num;
@@ -873,8 +880,8 @@ function gantt(b){
   const head=meses.map(([a,f])=>{const d0=new Date(a),l=(a-msI(A))/864e5*px,w=(f-a)/864e5*px;
     const sem=g.zoom==='trimestre'?'':Array.from({length:Math.ceil((f-a)/864e5/7)+1},(_,k)=>{const t=msI(A)+Math.floor(((a-msI(A))/864e5+6)/7)*7*864e5+k*7*864e5;return t>=a&&t<f?`<span style="position:absolute;top:30px;left:${(t-a)/864e5*px}px;font-size:10px">${new Date(t).getUTCDate()}</span>`:''}).join('');
     return`<div style="left:${l}px;width:${w}px"><b>${(t=>t[0].toUpperCase()+t.slice(1))(d0.toLocaleDateString('pt-BR',{month:'long',timeZone:'UTC'}))} ${d0.getUTCFullYear()}</b>${sem}</div>`}).join('');
-  const lin=rows.map((r,i)=>{const it=r.it,sp=spans[i],cor=COR[it.tipo],pc=pctG(it),atr=diasAtraso(it),nAtr=contaAtrasos(it),sum=it.tipo==='EPIC'||it.tipo==='FEATURE';
-    const neg=it.tipo==='EPIC'||it.tipo==='FEATURE';
+  const lin=rows.map((r,i)=>{const it=r.it,sp=spans[i],cor=COR[it.tipo],pc=pctG(it),atr=diasAtraso(it),nAtr=contaAtrasos(it),sum=['INITIATIVE','EPIC','FEATURE'].includes(it.tipo);
+    const neg=['INITIATIVE','EPIC','FEATURE'].includes(it.tipo);
     const L=`<div class="gl" style="padding-left:${12+r.n*22}px">${r.tem?`<button class="btn s" style="border:0;background:none;padding:0 4px" data-a="gtog" data-id="${it.id}" aria-expanded="${!U.gFech.has(it.id)}" aria-label="${U.gFech.has(it.id)?'Expandir':'Recolher'} ${esc(it.titulo)}">${U.gFech.has(it.id)?'▸':'▾'}</button>`:'<span style="width:22px"></span>'}${atr?'<span title="Em atraso" aria-label="Em atraso" style="color:#DC2626;font-weight:700">⚠</span>':''}${ic(it.tipo,18)}<span style="color:var(--suave);font-size:12px">${codigo(it)}</span><button class="lk" style="text-decoration:none;${neg?'font-weight:700':''}${atr?';color:#991B1B;font-weight:700':''}" data-a="abrir" data-id="${it.id}" title="${esc(it.titulo)}">${esc(it.titulo)}</button>${!atr&&nAtr?`<span class="badge" title="${nAtr} em atraso">⚠ ${nAtr}</span>`:''}${it.resp[0]?av(it.resp[0],22):''}<span style="width:34px;text-align:right;font-size:12px;color:var(--suave)">${pc}%</span></div>`;
     let T='';
     if(!sp)T=`<button class="btn s" style="position:absolute;left:${X(hoje())+8}px;top:8px" data-a="gdef" data-id="${it.id}" ${pode('edit')?'':'disabled'}>definir datas</button>`;
@@ -886,7 +893,7 @@ function gantt(b){
   const nome=item(g.epic)&&item(g.epic).boardId===b.id?'Projeto: '+esc(item(g.epic).titulo):'Todos os cards';
   return`<div class="gwrap" id="gw"><div class="gin" style="width:${430+W}px"><div class="ghead"><div class="gl">${nome}</div><div class="gtime" style="width:${W}px">${head}</div></div>${lin||'<p style="padding:30px;color:var(--suave)">Nenhum item para exibir.</p>'}
    <div class="gtoday" style="left:${430+X(h)+px/2}px"><em>Hoje</em></div></div></div>
-   <div class="linha" style="margin-top:10px;gap:16px;font-size:12px;color:var(--suave)">${['EPIC','FEATURE','USER_STORY','TASK','BUG'].map(t=>`<span>${ic(t,12)} ${INFO[t].n}</span>`).join('')}<span><i style="display:inline-block;width:14px;height:10px;border-radius:3px;background:repeating-linear-gradient(45deg,#DC2626 0 4px,#991B1B 4px 8px)"></i> Em atraso</span><span>Epic e Feature: datas calculadas pelos filhos · arraste a barra de Story/Task para mudar as datas, ou a ponta para redimensionar</span></div>`;
+   <div class="linha" style="margin-top:10px;gap:16px;font-size:12px;color:var(--suave)">${['INITIATIVE','EPIC','FEATURE','USER_STORY','TASK','BUG'].map(t=>`<span>${ic(t,12)} ${INFO[t].n}</span>`).join('')}<span><i style="display:inline-block;width:14px;height:10px;border-radius:3px;background:repeating-linear-gradient(45deg,#DC2626 0 4px,#991B1B 4px 8px)"></i> Em atraso</span><span>Initiative, Epic e Feature: datas calculadas pelos filhos · arraste a barra de Story/Task para mudar as datas, ou a ponta para redimensionar</span></div>`;
 }
 /* Arrastar barras do Gantt */
 let gd=null;
@@ -962,7 +969,7 @@ const XL={
     });return XL.criarZip(A)}
 };
 const nrm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
-const TIPO_NOME={epic:'EPIC',feature:'FEATURE',userstory:'USER_STORY',us:'USER_STORY',historia:'USER_STORY',historiadeusuario:'USER_STORY',task:'TASK',tarefa:'TASK',bug:'BUG'};
+const TIPO_NOME={initiative:'INITIATIVE',iniciativa:'INITIATIVE',epic:'EPIC',feature:'FEATURE',userstory:'USER_STORY',us:'USER_STORY',historia:'USER_STORY',historiadeusuario:'USER_STORY',task:'TASK',tarefa:'TASK',bug:'BUG'};
 const COL_FIXAS={id:'id',paiid:'pai',idpai:'pai',tipo:'tipo',titulo:'titulo',pai:'pai',status:'status',responsaveis:'resp',responsavel:'resp',descricao:'desc'};
 const ROT_DADO={TEXTO_CURTO:'Texto curto',TEXTO_LONGO:'Texto longo',NUMERO:'Número',DATA:'Data (dd/mm/aaaa)',LISTA:'Lista',MULTISSELECAO:'Várias opções separadas por ;',USUARIO:'Nome do usuário',CHECKBOX:'Sim / Não',MOEDA:'Valor em R$',URL:'Link (http...)',FORMULA:'Calculado'};
 const impCampos=()=>S.campos.filter(c=>c.tipo!=='FORMULA'&&Object.values(c.tipos).some(t=>t.ativo));
@@ -1174,7 +1181,7 @@ document.addEventListener('change',e=>{
   if(k==='fprio'){U.filtro.prio=el.value;render();return}
   if(k==='fexp'){S.ui.expand=el.value==='1';U.exp={};R();return}
   if(k==='fq'){U.filtro.q=el.value;render();return}
-  if(k==='bknivel'){const lim={EPIC:0,FEATURE:1,USER_STORY:2}[el.value];U.backAberto=new Set(S.items.filter(i=>i.boardId===board().id&&TIPOS.indexOf(i.tipo)<=lim&&filhosDe(i.id).length).map(i=>i.id));render();return}
+  if(k==='bknivel'){const lim={INITIATIVE:0,EPIC:1,FEATURE:2,USER_STORY:3}[el.value];U.backAberto=new Set(S.items.filter(i=>i.boardId===board().id&&TIPOS.indexOf(i.tipo)<=lim&&filhosDe(i.id).length).map(i=>i.id));render();return}
   if(k==='n-tipo'){U.dialog.tipo=el.value;render();return}
   if(k==='c-tipo'){U.dialog.tipoDado=el.value;U.dialog.tipoIni=null;render();return}
   if(k==='col-nome'){const c=col(board(),id);c.nome=el.value||c.nome;R();return}

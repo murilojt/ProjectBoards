@@ -97,7 +97,7 @@ As regras são validadas nos serviços (backend), não só escondidas na interfa
 
 Aba **Gantt** no board, em dois modos:
 
-- Visão única (no `quadros-js` e na demo): todos os cards em hierarquia (Epic › Feature › User Story › Task/Bug), com filtro por **Epic** no topo para ver só um projeto.
+- Visão única (no `quadros-js` e na demo): todos os cards em hierarquia (Initiative › Epic › Feature › User Story › Task/Bug), com filtro por **Initiative / Epic** no topo para ver só um projeto.
 
 Datas vêm dos campos padrão **Data de início** e **Data de entrega** (criados pelo `npm run db:seed`; rode-o novamente em bancos existentes). Epic e Feature têm as datas **calculadas** a partir dos filhos. Arraste a barra de Story/Task para mover, ou a ponta para redimensionar; itens sem datas mostram "definir datas". Itens **em atraso** (Story/Task não concluídos com entrega anterior a hoje) ficam em vermelho listrado, com ⚠, linha rosada, "N dias de atraso" e contagem nos itens pai. Zoom Semana/Mês/Trimestre, botão Hoje e Expandir/Recolher tudo. A demo (`docs/index.html`) tem a mesma visão.
 
@@ -123,3 +123,5 @@ python3 scripts/cronogramas-para-demo.py
 ```
 
 O script regrava os dados dentro de `docs/index.html`. Mapeamento: projeto → **Epic**; fase (linha "Resumo") → **Feature**; cada Tarefa ou Marco → **User Story**; tarefas soltas no nível das fases → Feature **Encerramento**. O status vem do % de avanço informado (100% Concluído, acima de 0% Em andamento, 0% A fazer) e a **Data de entrega** dos concluídos recebe o término planejado. Responsáveis viram usuários, sem o sufixo da empresa, por exemplo `(SWO)`. O repositório precisa continuar **privado**, porque esses arquivos têm dados reais de projetos.
+
+O nível **Initiative** (acima do Epic) existe no `quadros-js` e na demo; a versão Next.js/PostgreSQL da raiz continua com a hierarquia anterior (Epic → Feature → User Story → Task/Bug).

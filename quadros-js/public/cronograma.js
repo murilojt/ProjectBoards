@@ -5,7 +5,7 @@
    Este mesmo arquivo roda no quadros-js e na demo. */
 
 const CR_SIT = { atraso: "Em atraso", andamento: "Em andamento", planejado: "Planejado", concluido: "Concluído", semdatas: "Sem datas" };
-const crTipoOrd = (t) => ["EPIC", "FEATURE", "USER_STORY", "TASK", "BUG"].indexOf(t);
+const crTipoOrd = (t) => ["INITIATIVE", "EPIC", "FEATURE", "USER_STORY", "TASK", "BUG"].indexOf(t);
 
 function crDiasUteis(a, b) {
   let n = 0;
@@ -16,7 +16,7 @@ function crDiasUteis(a, b) {
 
 /** Situação do card: { k, txt }. */
 function crSit(it) {
-  const sp = spanDe(it), h = hoje(), pai = it.tipo === "EPIC" || it.tipo === "FEATURE";
+  const sp = spanDe(it), h = hoje(), pai = ["INITIATIVE", "EPIC", "FEATURE"].includes(it.tipo);
   const fechado = pai ? filhosDe(it.id).length > 0 && pctG(it) === 100 : cat(it) === "CONCLUIDO";
   if (fechado) {
     const ent = it.campos.f_conc;
@@ -75,7 +75,7 @@ function cronograma(b) {
   const temCampo = (it, id) => camposDe(it.tipo, b).some((x) => x.id === id);
   const dataCel = (it, campo, sp, pai) => {
     const v = it.campos[campo] || "";
-    const calc = (it.tipo === "EPIC" || it.tipo === "FEATURE") && pai;
+    const calc = (["INITIATIVE", "EPIC", "FEATURE"].includes(it.tipo)) && pai;
     if (calc || !temCampo(it, campo)) {
       const t = sp ? (campo === "f_ini" ? sp.ini : sp.fim) : "";
       return `<span class="cr-calc" title="${calc ? "Calculado a partir dos itens filhos" : ""}">${t ? fmtData(t) : "—"}</span>`;
@@ -83,9 +83,9 @@ function cronograma(b) {
     return `<input type="date" class="c cr-d" data-in="cr-data" data-id="${it.id}" data-campo="${campo}" value="${esc(v)}" ${ed ? "" : "disabled"} aria-label="${campo === "f_ini" ? "Data de início" : "Data fim"} de ${esc(it.titulo)}">`;
   };
   const corpo = rows.map(({ it, n, tem }) => {
-    const sp = spanDe(it), s = crSit(it), pai = tem && (it.tipo === "EPIC" || it.tipo === "FEATURE");
+    const sp = spanDe(it), s = crSit(it), pai = tem && (["INITIATIVE", "EPIC", "FEATURE"].includes(it.tipo));
     const comFilhosDatas = pai && filhosDe(it.id).some((f) => spanDe(f));
-    const aberto = !c.fech.has(it.id), neg = it.tipo === "EPIC" || it.tipo === "FEATURE";
+    const aberto = !c.fech.has(it.id), neg = ["INITIATIVE", "EPIC", "FEATURE"].includes(it.tipo);
     const dur = sp ? crDiasUteis(sp.ini, sp.fim) : null, pc = pctG(it);
     const col = S.boards.find((x) => x.id === it.boardId)?.colunas.find((x) => x.id === it.col);
     return `<tr class="cr-l ${s.k === "atraso" && s.txt.startsWith("⚠") ? "cr-atr" : ""}">
@@ -102,7 +102,7 @@ function cronograma(b) {
   return `${cronogramaBar(b)}<div class="painel" style="overflow:auto"><table class="cr-tab"><caption style="position:absolute;left:-9999px">Cronograma do board</caption>
     <thead><tr><th>Item</th><th>Responsável</th><th>Status</th><th>Início</th><th>Fim</th><th class="cr-n">Duração</th><th class="cr-n">Entrega</th><th>Situação</th><th>Progresso</th></tr></thead>
     <tbody>${corpo || `<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--suave)">${c.sit || c.resp ? "Nenhum item com esse filtro." : "Este board ainda não tem cards."}</td></tr>`}</tbody></table></div>
-    <p style="font-size:12px;color:var(--suave)">Duração em dias úteis. Datas de Epics e Features são calculadas a partir dos itens filhos; nos demais, edite direto na tabela.</p>`;
+    <p style="font-size:12px;color:var(--suave)">Duração em dias úteis. Datas de Initiatives, Epics e Features são calculadas a partir dos itens filhos; nos demais, edite direto na tabela.</p>`;
 }
 
 /* eventos próprios da visão */

@@ -6,7 +6,7 @@ import { criarXlsx, lerPlanilha } from "./xlsx.js";
 
 const MAX_LINHAS = 2000;
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
-const TIPO_POR_NOME = { epic: "EPIC", feature: "FEATURE", userstory: "USER_STORY", us: "USER_STORY", historia: "USER_STORY", historiadeusuario: "USER_STORY", task: "TASK", tarefa: "TASK", bug: "BUG" };
+const TIPO_POR_NOME = { initiative: "INITIATIVE", iniciativa: "INITIATIVE", epic: "EPIC", feature: "FEATURE", userstory: "USER_STORY", us: "USER_STORY", historia: "USER_STORY", historiadeusuario: "USER_STORY", task: "TASK", tarefa: "TASK", bug: "BUG" };
 const COLUNAS_FIXAS = { id: "id", paiid: "pai", idpai: "pai", tipo: "tipo", titulo: "titulo", pai: "pai", status: "status", responsaveis: "resp", responsavel: "resp", descricao: "desc" };
 const ROTULO_TIPO_DADO = { TEXTO_CURTO: "Texto curto", TEXTO_LONGO: "Texto longo", NUMERO: "Número", DATA: "Data (dd/mm/aaaa)", LISTA: "Lista", MULTISSELECAO: "Várias opções separadas por ;", USUARIO: "Nome ou e-mail do usuário", CHECKBOX: "Sim / Não", MOEDA: "Valor em R$", URL: "Link (http...)", FORMULA: "Calculado" };
 
@@ -53,7 +53,7 @@ export function modelo(db, u, boardId) {
   const vazias = Array.from({ length: 195 }, (_, k) => [k + 6]); // IDs 6 a 200 já numerados, prontos para preencher
   const instr = [["Campo", "Tipo de dado / valores aceitos", "Aplica-se a", "Obrigatório em"]];
   instr.push(["ID", "Número de identificação da linha (já vem de 1 a 200). Serve só para outras linhas apontarem para ela na coluna \"Pai (ID)\". Linhas que só têm o ID preenchido são ignoradas.", "todos", "—"]);
-  instr.push(["Tipo *", "Escolha na lista suspensa: Epic, Feature, User Story, Task ou Bug", "todos", "todos"]);
+  instr.push(["Tipo *", "Escolha na lista suspensa: Initiative, Epic, Feature, User Story, Task ou Bug", "todos", "todos"]);
   instr.push(["Título *", "Texto até 200 caracteres", "todos", "todos"]);
   instr.push(["Pai (ID)", `Informe o número da coluna ID da linha do card pai (ex.: 3 = o card da linha com ID 3), em qualquer ordem. Para ligar a um card que já existe no sistema, digite o código dele (ex.: ${board.prefixo}-12). Epic não tem pai; Bug pode ficar sem pai.`, "Feature, User Story, Task, Bug", "—"]);
   instr.push(["Status", `Escolha na lista suspensa uma coluna do board: ${colunas.join(", ")}. Vazio = ${st}.`, "todos", "—"]);

@@ -193,7 +193,7 @@ test("Data de entrega (automática): preenchida ao fechar, limpa ao reabrir; val
   const est = (await c.req("GET", "/api/estado")).json.estado;
   const conc = est.campos.find((x) => x.id === "f_conc");
   assert.ok(conc && conc.sistema && conc.tipo === "DATA");
-  assert.deepEqual(Object.keys(conc.tipos).sort(), ["BUG", "EPIC", "FEATURE", "TASK", "USER_STORY"]);
+  assert.deepEqual(Object.keys(conc.tipos).sort(), ["BUG", "EPIC", "FEATURE", "INITIATIVE", "TASK", "USER_STORY"]);
   const b = est.boards.find((x) => x.prefixo === "TST");
   const [aFazer, , , , feito] = b.colunas;
   const ep = (await c.req("POST", "/api/cards", { boardId: b.id, tipo: "EPIC", titulo: "Epic conc", col: aFazer.id })).json.id;
@@ -220,4 +220,29 @@ test("Data de entrega (automática): preenchida ao fechar, limpa ao reabrir; val
   // criar já em coluna Concluído também preenche
   r = await c.req("POST", "/api/cards", { boardId: b.id, tipo: "TASK", titulo: "Task nasce concluída", parent: st, col: feito.id });
   assert.equal(item((await c.req("GET", "/api/estado")).json, r.json.id).campos.f_conc, hoje);
+});
+
+test("Initiative fica acima do Epic: Initiative › Epic › Feature › User Story › Task/Bug", async () => {
+  const c = await admin();
+  const est = (await c.req("GET", "/api/estado")).json.estado;
+  const b = est.boards.find((x) => x.prefixo === "TST");
+  const col = b.colunas[0].id;
+  const novo = (tipo, titulo, parent) => c.req("POST", "/api/cards", { boardId: b.id, tipo, titulo, parent, col });
+  const ini = await novo("INITIATIVE", "Transformação Digital");
+  assert.equal(ini.status, 200, JSON.stringify(ini.json));
+  const ep = await novo("EPIC", "Epic da initiative", ini.json.id);
+  assert.equal(ep.status, 200, JSON.stringify(ep.json));
+  const ft = await novo("FEATURE", "Feature do epic", ep.json.id);
+  assert.equal(ft.status, 200);
+  // regras: Initiative não tem pai; Epic só aceita Initiative; Feature não pode ficar direto sob Initiative
+  assert.equal((await novo("INITIATIVE", "Initiative com pai", ep.json.id)).status, 400);
+  assert.equal((await novo("EPIC", "Epic sob feature", ft.json.id)).status, 400);
+  assert.equal((await novo("FEATURE", "Feature direto na initiative", ini.json.id)).status, 400);
+  // Epic sem Initiative continua permitido (pai é opcional)
+  assert.equal((await novo("EPIC", "Epic solto")).status, 200);
+  // campos padrão valem para Initiative
+  const campos = (await c.req("GET", "/api/estado")).json.estado.campos;
+  for (const id of ["f_prio", "f_ini", "f_ent", "f_conc"]) assert.ok(campos.find((x) => x.id === id).tipos.INITIATIVE?.ativo, id);
+  const r = await c.req("PATCH", `/api/cards/${ini.json.id}`, { campos: { f_ini: "2026-12-01", f_ent: "2027-03-31" } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
 });

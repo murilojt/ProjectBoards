@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS historico (
   usuario_id TEXT NOT NULL REFERENCES usuarios(id), acao TEXT NOT NULL, criado INTEGER NOT NULL);
 `;
 
-const TODOS = ["EPIC", "FEATURE", "USER_STORY", "TASK", "BUG"];
+const TODOS = ["INITIATIVE", "EPIC", "FEATURE", "USER_STORY", "TASK", "BUG"];
 const tiposAtivos = (l) => Object.fromEntries(l.map((t) => [t, { ativo: true, obrig: false }]));
 const CAMPOS_PADRAO = [
   { id: "f_prio", nome: "Prioridade", tipo: "LISTA", opcoes: ["Alta", "Média", "Baixa"], card: 1, tipos: tiposAtivos(TODOS) },
@@ -92,8 +92,8 @@ export function semear(db, { email, senha, nome = "Administrador" }) {
   db.prepare("UPDATE campos SET nome='Data de entrega' WHERE id='f_conc' AND nome='Data de conclusão'").run();
   // as datas do cronograma aparecem na face do card por padrão (cada board pode ocultá-las em Personalizar)
   db.prepare("UPDATE campos SET card=1 WHERE id IN ('f_ini','f_ent','f_conc') AND card=0 AND excluido_em IS NULL").run();
-  // as três datas do cronograma valem para todos os tipos de card (respeita quem já desativou: chaves existentes são preservadas)
-  for (const r of db.prepare("SELECT id,tipos FROM campos WHERE id IN ('f_ini','f_ent','f_conc')").all()) {
+  // Prioridade e as três datas do cronograma valem para todos os tipos de card, inclusive Initiative (chaves já existentes são preservadas)
+  for (const r of db.prepare("SELECT id,tipos FROM campos WHERE id IN ('f_prio','f_ini','f_ent','f_conc')").all()) {
     const t = JSON.parse(r.tipos);
     let mudou = false;
     for (const tp of TODOS) if (!t[tp]) { t[tp] = { ativo: true, obrig: false }; mudou = true; }

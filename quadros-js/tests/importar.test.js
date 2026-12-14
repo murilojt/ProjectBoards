@@ -193,9 +193,25 @@ test("o modelo traz listas suspensas (Tipo, Status e campos Lista) ligadas à ab
   const { lerZip } = await import("../server/xlsx.js");
   const arq = lerZip(modelo(db, admin, board.id));
   const sheet = arq.get("xl/worksheets/sheet1.xml").toString("utf8");
-  assert.match(sheet, /sqref="B2:B201"[^>]*><formula1>Listas!\$A\$2:\$A\$6</);
+  assert.match(sheet, /sqref="B2:B201"[^>]*><formula1>Listas!\$A\$2:\$A\$7</);
   assert.match(sheet, /sqref="E2:E201"[^>]*><formula1>Listas!\$B\$2:\$B\$6</);
   assert.match(sheet, /type="list"/);
   const l = arq.get("xl/worksheets/sheet3.xml").toString("utf8");
   assert.ok(l.includes("User Story") && l.includes("Homologação"));
+});
+
+test("importa Initiative › Epic por Pai (ID) e aceita o nome em português (Iniciativa)", () => {
+  const cab = ["ID", "Tipo", "Título", "Pai (ID)"];
+  const antes = contar();
+  const r = importar(db, admin, board.id, planilha([cab,
+    [1, "Initiative", "Transformação Digital", ""], [2, "Iniciativa", "Segunda iniciativa", ""],
+    [3, "Epic", "Epic da primeira", 1], [4, "Feature", "Feature do epic", 3]]));
+  assert.equal(r.ok, true, JSON.stringify(r.erros));
+  assert.equal(contar(), antes + 4);
+  const est = sv.estado(db, admin), por = (t) => est.items.find((i) => i.titulo === t);
+  assert.equal(por("Transformação Digital").tipo, "INITIATIVE");
+  assert.equal(por("Segunda iniciativa").tipo, "INITIATIVE");
+  assert.equal(por("Epic da primeira").parent, por("Transformação Digital").id);
+  const ruim = importar(db, admin, board.id, planilha([cab, [1, "Feature", "F", ""], [2, "Initiative", "I sob feature", 1]]), { simular: true });
+  assert.equal(ruim.ok, false);
 });

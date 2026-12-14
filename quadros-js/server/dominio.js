@@ -1,7 +1,7 @@
 // Regras de negócio puras (sem I/O): hierarquia, permissões, validação de valores.
-export const TIPOS = ["EPIC", "FEATURE", "USER_STORY", "TASK", "BUG"];
-export const PAI = { FEATURE: "EPIC", USER_STORY: "FEATURE", TASK: "USER_STORY", BUG: "USER_STORY" };
-export const NOMES = { EPIC: "Epic", FEATURE: "Feature", USER_STORY: "User Story", TASK: "Task", BUG: "Bug" };
+export const TIPOS = ["INITIATIVE", "EPIC", "FEATURE", "USER_STORY", "TASK", "BUG"];
+export const PAI = { EPIC: "INITIATIVE", FEATURE: "EPIC", USER_STORY: "FEATURE", TASK: "USER_STORY", BUG: "USER_STORY" };
+export const NOMES = { INITIATIVE: "Initiative", EPIC: "Epic", FEATURE: "Feature", USER_STORY: "User Story", TASK: "Task", BUG: "Bug" };
 export const PAPEIS = ["ADMIN", "MEMBRO", "LEITOR"];
 export const CATEGORIAS = ["PENDENTE", "EM_PROGRESSO", "CONCLUIDO"];
 export const TIPOS_DADO = ["TEXTO_CURTO", "TEXTO_LONGO", "NUMERO", "DATA", "LISTA", "MULTISSELECAO", "USUARIO", "CHECKBOX", "MOEDA", "URL", "FORMULA"];
