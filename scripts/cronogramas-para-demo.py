@@ -9,6 +9,9 @@ Regras:
   Data entrega  = término planejado dos itens concluídos
 Formato "Modelo para importar" (aba Cronograma, colunas Nº/Nível/Atividade/Tipo/Início/Fim/.../Responsável/% concluído):
   o nome do Epic vem do título da planilha sem o prefixo "SAP - Delivery - "; Nível 1 = Feature, Nível 2 = User Story, Nível 3 = Task.
+Arquivo de responsáveis (export do Planner, colunas "Nome" e "Atribuída a"): vale como de-para dos responsáveis do projeto de
+mesmo nome; não vira projeto. Cada linha é casada com a do cronograma pelo título, na ordem; o "Proprietário do plano" é o
+responsável do Epic.
 Uso:  python3 scripts/cronogramas-para-demo.py        (exige openpyxl)
 """
 import glob, json, os, re, sys, warnings
@@ -48,6 +51,25 @@ def conc_pai(filhos):
     ks = [f["k"] for f in filhos if f.get("k")]
     return max(ks) if ks else None
 
+RESPONSAVEIS = {}  # nome do projeto -> {"dono": [...], "linhas": {título: [[nomes], ...]}}
+
+def norm(t):
+    return re.sub(r"\s+", " ", str(t or "")).strip().casefold()
+
+def ler_planner(ws):
+    """Export do Planner: devolve (nome do projeto, dados) ou None se a planilha não for desse formato."""
+    cab = {str(ws.cell(r, 1).value or "").strip(): ws.cell(r, 2).value for r in range(1, 9)}
+    topo = next((r for r in range(1, 15) if str(ws.cell(r, 4).value or "").startswith("Atribuída")), None)
+    if topo is None or not cab.get("Nome do projeto"): return None
+    linhas = {}
+    for r in range(topo + 1, ws.max_row + 1):
+        titulo, quem = ws.cell(r, 3).value, ws.cell(r, 4).value
+        if not titulo: continue
+        nomes = [re.sub(r"^#\s*", "", x.strip()).strip() for x in str(quem or "").split(",")]
+        linhas.setdefault(norm(titulo), []).append([n for n in nomes if n])
+    dono = [re.sub(r"^#\s*", "", str(cab.get("Proprietário do plano") or "")).strip()]
+    return str(cab["Nome do projeto"]).strip(), dict(dono=[d for d in dono if d], linhas=linhas)
+
 def ler_bitrix(arq, ws):
     titulo = str(ws.cell(1, 1).value or "")
     nome = re.sub(r"^Cronograma do projeto:\s*", "", titulo).strip()
@@ -58,8 +80,14 @@ def ler_bitrix(arq, ws):
         if v[2] is None or not str(v[2]).strip() or v[1] is None: continue
         linhas.append(dict(id=v[0], nivel=int(v[1]), titulo=str(v[2]).strip(), tipo=str(v[3] or "").strip(), ini=iso(v[4]), fim=iso(v[5]),
                            resp=pessoas(v[8]), av=v[9], desc=str(v[10] or "").strip(), linha=r))
+    resp_ext = RESPONSAVEIS.get(nome)
+    fila = {k: [list(x) for x in v] for k, v in resp_ext["linhas"].items()} if resp_ext else {}
     def no(l, tipo):
         marco = l["tipo"] == "Marco"
+        if resp_ext and not l["resp"] and l["nivel"] > 1:
+            q = fila.get(norm(l["titulo"]))
+            if q: l = dict(l, resp=q.pop(0))
+            else: AVISOS.append(f"{nome}: '{l['titulo']}' (linha {l['linha']}) não foi achado na planilha de responsáveis.")
         ini, fim = l["ini"], l["fim"]
         if marco and fim and ini != fim: ini = fim
         c = col_de(l["av"])
@@ -92,7 +120,7 @@ def ler_bitrix(arq, ws):
             us["h"].append(no(l, "TASK"))
     if soltas: feats.append(dict(t="FEATURE", n="Encerramento", r=[], i=None, f=None, c=0, k=None, d="", h=soltas))
     for f in feats: fecha(f)
-    sem = sum(1 for l in linhas if not l["resp"] and l["nivel"] > 1)
+    sem = sum(1 for l in linhas if not l["resp"] and l["nivel"] > 1) if not resp_ext else 0
     if sem: AVISOS.append(f"{nome}: {sem} item(ns) sem responsável (ficam com {PADRAO}).")
     for l in linhas:
         if l["nivel"] == 1 and l["av"] is not None:
@@ -100,7 +128,7 @@ def ler_bitrix(arq, ws):
             if (f["c"] == 4) != (l["av"] >= 0.999): AVISOS.append(f"{nome}: a fase '{l['titulo']}' diz {round(l['av'] * 100)}% concluído, mas os itens dela indicam o contrário; usei o status dos itens.")
     ini, fim = juntar(feats)
     c = col_pai(feats)
-    return dict(t="EPIC", n=nome, r=[], i=ini, f=fim, c=c, k=conc_pai(feats) if c == 4 else None,
+    return dict(t="EPIC", n=nome, r=list(resp_ext["dono"]) if resp_ext else [], i=ini, f=fim, c=c, k=conc_pai(feats) if c == 4 else None,
                 d=f"Cronograma importado do modelo ({len(linhas)} linhas).", h=feats)
 
 def ler(arq):
@@ -172,7 +200,12 @@ def contar(n, acc):
 
 def main():
     arqs = sorted(glob.glob(os.path.join(RAIZ, "dados-cronogramas", "*.xlsx")), key=lambda a: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", os.path.basename(a))])
-    projetos = [ler(a) for a in arqs]
+    planilhas = []
+    for a in arqs:
+        pl = ler_planner(openpyxl.load_workbook(a, data_only=True).active)
+        if pl: RESPONSAVEIS[pl[0]] = pl[1]
+        else: planilhas.append(a)
+    projetos = [ler(a) for a in planilhas]
     for p in projetos: preencher(p)
     nomes = []
     def coleta(n):
