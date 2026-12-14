@@ -51,7 +51,7 @@ const salvar=()=>{clearTimeout(salvar.t);salvar.t=setTimeout(()=>{if(!S)return;c
 function aplicar(e){
   const base={boardId:null,nivel:'USER_STORY',visao:'board',expand:true,g:{modo:'epics',proj:null,zoom:'mes'}};
   const ui={...base,...(S?S.ui:e.prefs)};
-  S={users:e.users,boards:e.boards,items:e.items,campos:e.campos,eu:e.eu,ui:{...ui,papel:e.eu.papel}};
+  S={users:e.users,boards:e.boards,items:e.items,campos:e.campos,linhasBase:e.linhasBase||[],eu:e.eu,ui:{...ui,papel:e.eu.papel}};
   if(!S.boards.some(b=>b.id===S.ui.boardId))S.ui.boardId=S.boards[0]?.id??null;
 }
 /* Chamada à API: aplica o estado devolvido; em caso de erro mostra aviso (a menos que quiet) */
@@ -231,19 +231,19 @@ function inicioPage(){
 async function enviarPlanilha(simular){
   const im=U.imp;if(!im?.buf)return;im.busy=true;im.feito=null;render();
   try{
-    const r=await fetch(`/api/importar?boardId=${encodeURIComponent(im.boardId)}${simular?'&simular=1':''}`,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Requested-With':'quadros'},body:im.buf});
+    const r=await fetch(`/api/importar?boardId=${encodeURIComponent(im.boardId)}${simular?'&simular=1':''}${!simular&&im.nb&&im.nbNome.trim()?`&novaBase=${encodeURIComponent(im.nbNome.trim())}`:''}`,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Requested-With':'quadros'},body:im.buf});
     if(r.status===401){location.href='/entrar.html';return}
     const j=await r.json().catch(()=>({}));
     if(!r.ok)im.res={falha:j.erro||'Não foi possível processar a planilha.'};
     else if(simular)im.res=j;
-    else if(j.ok){im.feito=j.linhas.length;im.res=null;im.buf=null;im.nome='';aplicar(j.estado)}
+    else if(j.ok){im.feito={criados:j.linhas.length,atualizados:j.atualizados.length,semMudanca:j.semMudanca,base:j.novaBase};im.res=null;im.buf=null;im.nome='';im.nb=false;aplicar(j.estado)}
     else im.res=j;
   }catch{im.res={falha:'Sem conexão com o servidor.'}}
   im.busy=false;render();
 }
 function importarPage(){
   if(!S.boards.length)return vazioPage();
-  const im=U.imp||(U.imp={boardId:S.ui.boardId||S.boards[0].id,nome:'',buf:null,res:null,busy:false,feito:null});
+  const im=U.imp||(U.imp={boardId:S.ui.boardId||S.boards[0].id,nome:'',buf:null,res:null,busy:false,feito:null,nb:false,nbNome:'',ep:''});
   const b=S.boards.find(x=>x.id===im.boardId)||S.boards[0];im.boardId=b.id;
   const r=im.res;
   const tbl=(cab,linhas)=>`<div class="painel" style="overflow:auto;max-height:340px;margin-top:8px"><table><thead><tr>${cab.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}</tbody></table></div>`;
@@ -258,19 +258,28 @@ function importarPage(){
     <p style="margin:0 0 10px;color:var(--suave)">O modelo já vem com as colunas dos campos atuais do sistema, linhas de exemplo (apague-as antes de importar) e uma aba <b>Instruções</b> com os valores aceitos em cada campo. A coluna <b>ID</b> já vem numerada de 1 a 200: em <b>Pai (ID)</b>, digite o número do ID da linha do card pai (em qualquer ordem) ou, para um card que já existe, o código dele (ex.: ${esc(b.prefixo)}-1).</p>
     <a class="btn p" href="/api/modelo-importacao?boardId=${encodeURIComponent(b.id)}" download style="text-decoration:none;display:inline-block">⬇ Baixar planilha modelo (.xlsx)</a>
   </div>
+  <div class="painel" style="padding:18px;margin-bottom:14px">
+    <h3 style="margin:0 0 6px">Ou atualize cards que já existem</h3>
+    <p style="margin:0 0 10px;color:var(--suave)">Exporte os cards (do board inteiro ou de um Initiative/Epic), ajuste datas, status, responsáveis ou títulos no Excel e envie de volta no passo 2. Linhas com <b>Código</b> atualizam o card; linhas sem código criam cards novos. Célula vazia mantém o valor atual. As datas originais ficam guardadas na <b>linha de base</b> para comparação.</p>
+    <div class="linha"><select class="c" data-in="imp-ep" aria-label="Escopo da exportação" style="min-width:260px;max-width:340px"><option value="">Board inteiro</option>${S.items.filter(i=>i.boardId===b.id&&(i.tipo==='INITIATIVE'||i.tipo==='EPIC')).sort((x,y)=>x.num-y.num).map(i=>`<option value="${i.id}" ${im.ep===i.id?'selected':''}>${codigo(i)} · ${esc(i.titulo)}</option>`).join('')}</select>
+    <a class="btn" href="/api/exportar?boardId=${encodeURIComponent(b.id)}${im.ep?`&epic=${encodeURIComponent(im.ep)}`:''}" download style="text-decoration:none;display:inline-block">⇩ Exportar cards (.xlsx)</a></div>
+  </div>
   <div class="painel" style="padding:18px">
     <h3 style="margin:0 0 6px">2. Envie a planilha preenchida</h3>
     <label class="btn" for="imp-arq" style="display:inline-block;cursor:pointer">📎 Escolher arquivo .xlsx</label>
     <input type="file" id="imp-arq" data-in="imp-arq" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="position:absolute;opacity:0;width:1px;height:1px">
     <span style="margin-left:10px">${im.nome?esc(im.nome):'<span style="color:var(--suave)">nenhum arquivo selecionado</span>'}</span>
     ${im.busy?'<p role="status" style="color:var(--suave)">Processando…</p>':''}
-    ${im.feito!=null?`<div role="status" class="err" style="background:#D1FAE5;color:#065F46;margin-top:12px">✔ ${im.feito} ${im.feito===1?'card criado':'cards criados'} em ${esc(b.nome)}. <button class="btn s" data-a="board" data-id="${b.id}">Abrir o board</button></div>`:''}
+    ${im.feito!=null?`<div role="status" class="err" style="background:#D1FAE5;color:#065F46;margin-top:12px">✔ ${[im.feito.criados?`${im.feito.criados} ${im.feito.criados===1?'card criado':'cards criados'}`:'',im.feito.atualizados?`${im.feito.atualizados} ${im.feito.atualizados===1?'card atualizado':'cards atualizados'}`:'',im.feito.semMudanca?`${im.feito.semMudanca} sem alteração`:''].filter(Boolean).join(' · ')||'Nada a alterar'} em ${esc(b.nome)}${im.feito.base?` · linha de base salva: <b>${esc(im.feito.base)}</b>`:''}. <button class="btn s" data-a="board" data-id="${b.id}">Abrir o board</button></div>`:''}
     ${r?.falha?`<div class="err" role="alert" style="margin-top:12px">${esc(r.falha)}</div>`:''}
     ${r&&!r.falha?`
       <p style="margin:14px 0 6px"><b>${r.total}</b> ${r.total===1?'linha lida':'linhas lidas'}: ${r.ok?`<b style="color:#047857">todas válidas</b>`:`<b style="color:#B91C1C">${r.erros.length} ${r.erros.length===1?'erro':'erros'}</b> — corrija a planilha e envie novamente (nada foi criado)`}.</p>
       ${r.avisos.map(a=>`<p class="mini" style="margin:2px 0;color:#92400E">⚠ ${esc(a)}</p>`).join('')}
       ${r.erros.length?tbl(['Linha','Problema'],r.erros.slice(0,200).map(e=>`<tr><td style="white-space:nowrap">${e.linha}</td><td style="color:#B91C1C">${esc(e.mensagem)}</td></tr>`)):''}
-      ${r.ok?tbl(['Linha','Tipo','Título','Pai','Status'],r.linhas.slice(0,300).map(l=>`<tr><td>${l.linha}</td><td>${ic(l.tipo,16)} ${INFO[l.tipo].n}</td><td>${esc(l.titulo)}</td><td>${esc(l.pai)}</td><td>${esc(l.status)}</td></tr>`))+`<div class="linha" style="justify-content:flex-end;margin-top:12px"><button class="btn p" data-a="imp-go" ${im.busy?'disabled':''}>Importar ${r.linhas.length} ${r.linhas.length===1?'card':'cards'}</button></div>`:''}`:''}
+      ${r.ok&&r.atualizados?.length?`<h4 style="margin:14px 0 4px">${r.atualizados.length} ${r.atualizados.length===1?'card será atualizado':'cards serão atualizados'}${r.semMudanca?` <span style="font-weight:400;color:var(--suave)">· ${r.semMudanca} sem alteração</span>`:''}</h4>`+tbl(['Linha','Card','Mudanças'],r.atualizados.slice(0,300).map(x=>`<tr><td>${x.linha}</td><td style="white-space:nowrap">${ic(x.tipo,16)} <b>${esc(x.codigo)}</b> ${esc(x.titulo)}</td><td>${x.mudancas.map(m=>`<div><b>${esc(m.campo)}</b>: <span style="color:var(--suave)">${esc(String(m.de))}</span> → ${esc(String(m.para))}</div>`).join('')}</td></tr>`)):''}
+      ${r.ok&&r.linhas.length?`<h4 style="margin:14px 0 4px">${r.linhas.length} ${r.linhas.length===1?'card novo será criado':'cards novos serão criados'}</h4>`:''}
+      ${r.ok&&!r.atualizados?.length&&!r.linhas.length?`<p style="color:var(--suave)">Nenhuma diferença encontrada: todos os ${r.semMudanca||r.total} cards já estão iguais à planilha.</p>`:''}
+      ${r.ok?(r.linhas.length?tbl(['Linha','Tipo','Título','Pai','Status'],r.linhas.slice(0,300).map(l=>`<tr><td>${l.linha}</td><td>${ic(l.tipo,16)} ${INFO[l.tipo].n}</td><td>${esc(l.titulo)}</td><td>${esc(l.pai)}</td><td>${esc(l.status)}</td></tr>`)):'')+(r.atualizados?.length||r.linhas.length?`<div class="linha" style="margin-top:12px;align-items:center">${LB.lista(b).length?`<label class="linha" style="gap:6px"><input type="checkbox" data-in="imp-nb" ${im.nb?'checked':''}> Salvar como nova linha de base</label>${im.nb?`<input class="c" data-in="imp-nbn" value="${esc(im.nbNome)}" placeholder="Nome (ex.: Replanejamento dezembro)" aria-label="Nome da nova linha de base" style="min-width:260px">`:''}`:`<span class="mini" style="color:var(--suave)">Este board ainda não tem linha de base: esta carga será salva como a linha de base original.</span>`}<span class="sp"></span><button class="btn p" data-a="imp-go" ${im.busy?'disabled':''}>Importar${r.linhas.length?` ${r.linhas.length} ${r.linhas.length===1?'novo':'novos'}`:''}${r.atualizados?.length?`${r.linhas.length?' e atualizar':' e atualizar'} ${r.atualizados.length}`:''}</button></div>`:''):''}`:''}
   </div>`;
 }
 function vazioPage(){return`<div class="painel" style="padding:40px;text-align:center"><h2 style="margin-top:0">Nenhum board ainda</h2><p style="color:var(--suave)">${pode('admin')?'Crie o primeiro board para começar a organizar seus cards.':'Peça a um administrador para criar um board.'}</p>${pode('admin')?'<button class="btn p" data-a="nboard">＋ Novo board</button>':''}</div>`}
@@ -394,6 +403,9 @@ function dlgConfig(){
 function dlgBoard(){return`<div class="ov" data-a="cdlg"><form class="md sm" data-form="nboard" data-stop role="dialog" aria-modal="true" aria-label="Novo board" style="padding:22px"><h2 style="margin-top:0">Novo board</h2>${U.dialog.erro?`<div class="err" role="alert">${esc(U.dialog.erro)}</div>`:''}<label class="r" for="nb-n">Nome</label><input class="c" style="width:100%" id="nb-n" required><label class="r" for="nb-p">Prefixo dos IDs (2 a 6 letras)</label><input class="c" id="nb-p" maxlength="6" required><div class="linha" style="justify-content:flex-end;margin-top:18px"><button type="button" class="btn" data-a="cdlg">Cancelar</button><button class="btn p">Criar board</button></div></form></div>`}
 
 
+/* adaptadores das linhas de base (usados em linhabase.js) */
+async function salvarLinhaBase(boardId,nome){return api('POST',`/api/boards/${boardId}/linhas-base`,{nome})}
+function exportarCards(boardId,epic){location.href=`/api/exportar?boardId=${encodeURIComponent(boardId)}${epic?`&epic=${encodeURIComponent(epic)}`:''}`}
 /* ===== Gantt ===== */
 const gcfg=()=>(S.ui.g??={epic:'',zoom:'mes'});
 const GPX={semana:26,mes:8,trimestre:3};
@@ -430,11 +442,13 @@ function ganttBar(b){
   return`<div class="linha" style="margin-bottom:14px">${epicSelect(b)}
    ${todosAtr?`<span class="atrchip" role="status">⚠ ${todosAtr} ${todosAtr===1?'item em atraso':'itens em atraso'}</span>`:''}
    <span class="sp"></span><div class="seg" role="group" aria-label="Zoom">${[['semana','Semana'],['mes','Mês'],['trimestre','Trimestre']].map(([k,n])=>`<button class="${g.zoom===k?'on':''}" data-a="gzoom" data-id="${k}">${n}</button>`).join('')}</div>
-   <button class="btn" data-a="ghoje">Hoje</button><button class="btn" data-a="gexp">Expandir tudo</button><button class="btn" data-a="gcol">Recolher tudo</button></div>`;
+   <button class="btn" data-a="ghoje">Hoje</button><button class="btn" data-a="gexp">Expandir tudo</button><button class="btn" data-a="gcol">Recolher tudo</button></div>
+   <div class="linha" style="margin:-4px 0 14px">${LB.bar(b)}</div>`;
 }
 function gantt(b){
   const g=gcfg(),rows=ganttRows(b),px=GPX[g.zoom];U.gpx=px;
-  const spans=rows.map(r=>spanDe(r.it)),ds=spans.filter(Boolean),h=hoje();
+  const base=LB.sel(b),bspans=rows.map(r=>base?LB.span(r.it,base):null);
+  const spans=rows.map(r=>spanDe(r.it)),ds=spans.concat(bspans).filter(Boolean),h=hoje();
   let min=ds.length?ds.reduce((m,x)=>x.ini<m?x.ini:m,ds[0].ini):h,max=ds.length?ds.reduce((m,x)=>x.fim>m?x.fim:m,ds[0].fim):h;
   if(h<min)min=h;if(h>max)max=h;
   let A=addIso(min,-7);const dow=new Date(msI(A)).getUTCDay();A=addIso(A,-((dow+6)%7));const B0=addIso(max,21),dias=Math.max(diffI(A,B0),Math.ceil(900/px)),B=addIso(A,dias),W=dias*px;U.gA=A;
@@ -452,6 +466,7 @@ function gantt(b){
       const lab=atr?`<span class="glab r" style="left:${x+w+8}px">⚠ ${atr} ${atr===1?'dia':'dias'} de atraso · ${dt}</span>`:`<span class="glab" style="left:${x+w+8}px">${dt}</span>`;
       if(sum)T=`<div class="gsum" style="left:${x}px;width:${w}px;background:${cor};color:${cor}"></div>${lab}${nAtr?`<span class="glab r" style="left:${x+w+8+100}px;display:none"></span>`:''}`;
       else{const own=!sp.der&&pode('edit');T=`<div class="gbar ${atr?'late':''} ${own?'mv':''}" data-g="${it.id}" style="left:${x}px;width:${w}px;background:${cor}" role="img" aria-label="${esc(it.titulo)}: ${dt}${atr?', '+atr+' dias de atraso':''}"><i style="width:${pc}%"></i><span>${pc}%</span>${own?'<b class="rz l" data-edge="l"></b><b class="rz r" data-edge="r"></b>':''}</div>${lab}`}}
+    const bs=bspans[i];if(bs){const bx=X(bs.ini),bw=Math.max((diffI(bs.ini,bs.fim)+1)*px,6),dv=sp?diffI(bs.fim,sp.fim):0;T+=`<div class="gbase" style="left:${bx}px;width:${bw}px" title="Linha de base: ${fmtData(bs.ini).slice(0,5)} → ${fmtData(bs.fim).slice(0,5)}${sp?' ('+LB.txtDesvio(dv)+' no fim)':''}"></div>`}
     return`<div class="grow ${atr?'atr':''}">${L}<div class="gt" style="width:${W}px;background-size:${px*7}px 100%">${T}</div></div>`}).join('');
   const nome=item(g.epic)&&item(g.epic).boardId===b.id?'Projeto: '+esc(item(g.epic).titulo):'Todos os cards';
   return`<div class="gwrap" id="gw"><div class="gin" style="width:${430+W}px"><div class="ghead"><div class="gl">${nome}</div><div class="gtime" style="width:${W}px">${head}</div></div>${lin||'<p style="padding:30px;color:var(--suave)">Nenhum item para exibir.</p>'}
@@ -540,7 +555,9 @@ document.addEventListener('click',async e=>{
 document.addEventListener('change',async e=>{
   const el=e.target.closest('[data-in]');if(!el)return;const k=el.dataset.in,id=el.dataset.id;
   if(k==='cap-concl'){Cap.acao(U,{op:'concl',v:el.checked},hoje());R();return}
-  if(k==='imp-board'){U.imp.boardId=el.value;U.imp.res=null;U.imp.feito=null;render();return}
+  if(k==='imp-board'){U.imp.boardId=el.value;U.imp.res=null;U.imp.feito=null;U.imp.ep='';render();return}
+  if(k==='imp-ep'){U.imp.ep=el.value;render();return}
+  if(k==='imp-nb'){U.imp.nb=el.checked;if(el.checked&&!U.imp.nbNome)U.imp.nbNome=`Linha de base ${LB.lista(S.boards.find(x=>x.id===U.imp.boardId)).length+1}`;render();return}
   if(k==='imp-arq'){const f=el.files[0];if(!f)return;U.imp.res=null;U.imp.feito=null;
     if(!/\.xlsx$/i.test(f.name)){U.imp.buf=null;U.imp.nome='';U.imp.res={falha:'Selecione um arquivo do Excel no formato .xlsx.'};render();return}
     if(f.size>5e6){U.imp.buf=null;U.imp.nome='';U.imp.res={falha:'O arquivo tem mais de 5 MB.'};render();return}
@@ -568,6 +585,7 @@ document.addEventListener('change',async e=>{
   if(k==='d-campo'){const c=S.campos.find(x=>x.id===id);const v=lerEditor(c,document,`d-${id}`);U.erro=await setCampo(it,c,v);render()}
 });
 document.addEventListener('input',e=>{
+  if(e.target.dataset?.in==='imp-nbn'){U.imp.nbNome=e.target.value;return}
   if(e.target.dataset?.in==='busca'){
     const q=e.target.value.trim().toLowerCase(),sr=document.getElementById('sr');
     if(q.length<2){sr.setAttribute('hidden','');return}

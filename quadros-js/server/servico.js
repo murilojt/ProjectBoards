@@ -1,5 +1,5 @@
 // Casos de uso: cada função valida permissões e regras e altera o banco numa transação.
-import { agora, novoId, transacao, hashSenha } from "./db.js";
+import { agora, novoId, transacao, hashSenha, salvarLinhaBase } from "./db.js";
 import { CATEGORIAS, ErroRegra, NOMES, PAPEIS, TIPOS, TIPOS_DADO, exigirAdmin, exigirEdicao, faltantes, normalizarValor, validarPai } from "./dominio.js";
 
 const j = (s, padrao) => { try { return s ? JSON.parse(s) : padrao; } catch { return padrao; } };
@@ -58,8 +58,9 @@ export function estado(db, u) {
     parent: i.parent_id, resp: resp.get(i.id) ?? [], campos: j(i.valores, {}), ordem: i.ordem, criado: i.criado, atual: i.atualizado,
     coms: coms.get(i.id) ?? [], hist: hist.get(i.id) ?? [],
   }));
+  const linhasBase = db.prepare("SELECT * FROM linhas_base ORDER BY criada, rowid").all().map((l) => ({ id: l.id, boardId: l.board_id, nome: l.nome, autor: l.autor, criada: l.criada, dados: j(l.dados, {}) }));
   const pr = db.prepare("SELECT json FROM prefs WHERE usuario_id=?").get(u.id);
-  return { eu: { id: u.id, nome: u.nome, papel: u.papel }, users, boards, items, campos: camposAtivos(db), prefs: j(pr?.json, {}) };
+  return { linhasBase, eu: { id: u.id, nome: u.nome, papel: u.papel }, users, boards, items, campos: camposAtivos(db), prefs: j(pr?.json, {}) };
 }
 
 /* ===== Data de entrega automática (ao fechar o card) ===== */
@@ -127,7 +128,12 @@ function limparValores(db, campos, tipo, entrada) {
 
 export function atualizarCard(db, u, id, d) {
   exigirEdicao(u);
-  transacao(db, () => {
+  transacao(db, () => atualizarCardSemTransacao(db, u, id, d));
+}
+
+/** Mesma regra de atualizarCard, para uso dentro de uma transação já aberta (ex.: reimportação). */
+export function atualizarCardSemTransacao(db, u, id, d) {
+  {
     const it = obterItem(db, id);
     const sets = [], vals = [];
     if (d.titulo !== undefined) {
@@ -169,7 +175,18 @@ export function atualizarCard(db, u, id, d) {
     }
     sets.push("atualizado=?"); vals.push(agora());
     db.prepare(`UPDATE itens SET ${sets.join(",")} WHERE id=?`).run(...vals, id);
-  });
+  }
+}
+
+/** Troca a coluna (status) sem reordenar o board, aplicando a regra da Data de entrega. */
+export function mudarColunaSemTransacao(db, u, id, colId) {
+  const it = obterItem(db, id);
+  if (it.coluna_id === colId) return;
+  const destino = colunaDoBoard(db, colId, it.board_id);
+  const origem = db.prepare("SELECT nome,cat FROM colunas WHERE id=?").get(it.coluna_id);
+  const valores = ajustarConclusao(db, it.tipo, j(it.valores, {}), origem?.cat, destino.cat);
+  db.prepare("UPDATE itens SET coluna_id=?, valores=?, atualizado=? WHERE id=?").run(destino.id, JSON.stringify(valores), agora(), id);
+  log(db, id, u.id, `alterou o status (${origem?.nome} → ${destino.nome})`);
 }
 
 export function moverCard(db, u, id, { col, antesDe }) {
@@ -344,3 +361,19 @@ export function salvarPrefs(db, u, prefs) {
 }
 
 export { NOMES };
+
+/* ===== Linhas de base ===== */
+export function criarLinhaBase(db, u, boardId, nome) {
+  exigirEdicao(u);
+  return transacao(db, () => { obterBoard(db, boardId); return { id: salvarLinhaBase(db, boardId, nome, u.nome) }; });
+}
+export function excluirLinhaBase(db, u, id) {
+  exigirAdmin(u);
+  transacao(db, () => {
+    const l = db.prepare("SELECT * FROM linhas_base WHERE id=?").get(id);
+    if (!l) throw new ErroRegra("Linha de base não encontrada.", 404);
+    const primeira = db.prepare("SELECT id FROM linhas_base WHERE board_id=? ORDER BY criada, rowid LIMIT 1").get(l.board_id);
+    if (primeira.id === id) throw new ErroRegra("A primeira linha de base (original) não pode ser excluída.");
+    db.prepare("DELETE FROM linhas_base WHERE id=?").run(id);
+  });
+}

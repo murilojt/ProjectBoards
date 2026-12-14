@@ -152,3 +152,7 @@ details.conf .pop{right:0;top:34px;font-size:13px;padding:14px}
 .cr-tab td:nth-child(2) .av,.cr-tab td:nth-child(2) span{flex-shrink:0}
 .cr-s{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;white-space:nowrap;font-weight:600}
 .cr-s.atraso{background:#fee2e2;color:#b91c1c}.cr-s.andamento{background:#dbeafe;color:#1d4ed8}.cr-s.planejado{background:#f1f5f9;color:#475569}.cr-s.concluido{background:#dcfce7;color:#15803d}.cr-s.semdatas{background:#fef3c7;color:#b45309}
+
+/* linhas de base */
+.gbase{position:absolute;top:34px;height:5px;border-radius:3px;background:#9CA3AF;opacity:.9;pointer-events:auto}
+.cr-b{color:#6B7280}.lb-dv{font-weight:700}.lb-dv.pos{color:#B91C1C}.lb-dv.neg{color:#047857}

@@ -67,11 +67,12 @@ function cronogramaBar(b) {
     <select class="c" data-in="cr-sit" aria-label="Situação"><option value="">Situação: todas</option>${Object.entries(CR_SIT).map(([k, v]) => `<option value="${k}" ${c.sit === k ? "selected" : ""}>${v}</option>`).join("")}</select>
     <select class="c" data-in="cr-resp" aria-label="Responsável"><option value="">Responsável: todos</option>${S.users.map((u) => `<option value="${u.id}" ${c.resp === u.id ? "selected" : ""}>${esc(u.nome)}</option>`).join("")}</select>
     ${todosAtr ? `<span class="atrchip" role="status">⚠ ${todosAtr} ${todosAtr === 1 ? "item em atraso" : "itens em atraso"}</span>` : ""}
-    <span class="sp"></span><button class="btn" data-a="cr-exp">Expandir tudo</button><button class="btn" data-a="cr-col">Recolher tudo</button></div>`;
+    <span class="sp"></span><button class="btn" data-a="cr-exp">Expandir tudo</button><button class="btn" data-a="cr-col">Recolher tudo</button></div>
+    <div class="linha" style="margin:-4px 0 14px">${LB.bar(b)}</div>`;
 }
 
 function cronograma(b) {
-  const c = crCfg(), rows = crLinhas(b), ed = pode("edit"), h = hoje();
+  const c = crCfg(), rows = crLinhas(b), ed = pode("edit"), h = hoje(), base = LB.sel(b);
   const temCampo = (it, id) => camposDe(it.tipo, b).some((x) => x.id === id);
   const dataCel = (it, campo, sp, pai) => {
     const v = it.campos[campo] || "";
@@ -88,21 +89,23 @@ function cronograma(b) {
     const aberto = !c.fech.has(it.id), neg = ["INITIATIVE", "EPIC", "FEATURE"].includes(it.tipo);
     const dur = sp ? crDiasUteis(sp.ini, sp.fim) : null, pc = pctG(it);
     const col = S.boards.find((x) => x.id === it.boardId)?.colunas.find((x) => x.id === it.col);
+    const bs = base ? LB.span(it, base) : null, dv = base ? LB.desvio(it, base) : null;
+    const baseCels = base ? `<td class="cr-n cr-b">${bs ? fmtData(bs.ini) : "—"}</td><td class="cr-n cr-b">${bs ? fmtData(bs.fim) : "—"}</td><td class="cr-n lb-dv ${LB.clsDesvio(dv)}" title="${dv == null ? (bs ? "" : "Item sem datas na linha de base (criado depois ou sem datas)") : "Fim atual menos o fim da linha de base"}">${bs || dv != null ? LB.txtDesvio(dv) : "novo"}</td>` : "";
     return `<tr class="cr-l ${s.k === "atraso" && s.txt.startsWith("⚠") ? "cr-atr" : ""}">
       <td><div class="linha" style="gap:6px;flex-wrap:nowrap;padding-left:${n * 20}px">${tem ? `<button class="btn s cr-t" data-a="cr-tg" data-id="${it.id}" aria-expanded="${aberto}" aria-label="${aberto ? "Recolher" : "Expandir"}">${aberto ? "▾" : "▸"}</button>` : '<span class="cr-t"></span>'}
         ${tchip(it.tipo)}<span class="cr-cod">${codigo(it)}</span><button class="cr-tit ${neg ? "neg" : ""}" data-a="abrir" data-id="${it.id}" title="${esc(it.titulo)}">${esc(it.titulo)}</button></div></td>
       <td>${it.resp.length ? avs(it.resp) : '<span class="cr-calc">—</span>'}</td>
       <td><span class="chip">${esc(col?.nome || "")}</span></td>
-      <td>${dataCel(it, "f_ini", sp, comFilhosDatas)}</td><td>${dataCel(it, "f_ent", sp, comFilhosDatas)}</td>
+      <td>${dataCel(it, "f_ini", sp, comFilhosDatas)}</td><td>${dataCel(it, "f_ent", sp, comFilhosDatas)}</td>${baseCels}
       <td class="cr-n">${dur != null ? dur + " d" : "—"}</td>
       <td class="cr-n">${it.campos.f_conc ? fmtData(it.campos.f_conc) : "—"}</td>
       <td><span class="cr-s ${s.k}">${esc(s.txt)}</span></td>
       <td><span class="linha" style="gap:6px;flex-wrap:nowrap"><span class="bar" style="flex:1;min-width:50px" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pc}%"></i></span><span class="cr-n" style="width:34px">${pc}%</span></span></td></tr>`;
   }).join("");
   return `${cronogramaBar(b)}<div class="painel" style="overflow:auto"><table class="cr-tab"><caption style="position:absolute;left:-9999px">Cronograma do board</caption>
-    <thead><tr><th>Item</th><th>Responsável</th><th>Status</th><th>Início</th><th>Fim</th><th class="cr-n">Duração</th><th class="cr-n">Entrega</th><th>Situação</th><th>Progresso</th></tr></thead>
-    <tbody>${corpo || `<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--suave)">${c.sit || c.resp ? "Nenhum item com esse filtro." : "Este board ainda não tem cards."}</td></tr>`}</tbody></table></div>
-    <p style="font-size:12px;color:var(--suave)">Duração em dias úteis. Datas de Initiatives, Epics e Features são calculadas a partir dos itens filhos; nos demais, edite direto na tabela.</p>`;
+    <thead><tr><th>Item</th><th>Responsável</th><th>Status</th><th>Início</th><th>Fim</th>${base ? '<th class="cr-n cr-b" title="Início planejado na linha de base">Início base</th><th class="cr-n cr-b" title="Fim planejado na linha de base">Fim base</th><th class="cr-n" title="Fim atual − fim da linha de base">Desvio</th>' : ""}<th class="cr-n">Duração</th><th class="cr-n">Entrega</th><th>Situação</th><th>Progresso</th></tr></thead>
+    <tbody>${corpo || `<tr><td colspan="${base ? 12 : 9}" style="text-align:center;padding:30px;color:var(--suave)">${c.sit || c.resp ? "Nenhum item com esse filtro." : "Este board ainda não tem cards."}</td></tr>`}</tbody></table></div>
+    <p style="font-size:12px;color:var(--suave)">Duração em dias úteis. Datas de Initiatives, Epics e Features são calculadas a partir dos itens filhos; nos demais, edite direto na tabela. Desvio = fim atual − fim da linha de base (vermelho = atrasou; verde = adiantou).</p>`;
 }
 
 /* eventos próprios da visão */

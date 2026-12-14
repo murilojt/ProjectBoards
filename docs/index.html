@@ -161,6 +161,9 @@ details.conf .pop{right:0;top:34px;font-size:13px;padding:14px}
 .cr-tab td:nth-child(2) .av,.cr-tab td:nth-child(2) span{flex-shrink:0}
 .cr-s{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;white-space:nowrap;font-weight:600}
 .cr-s.atraso{background:#fee2e2;color:#b91c1c}.cr-s.andamento{background:#dbeafe;color:#1d4ed8}.cr-s.planejado{background:#f1f5f9;color:#475569}.cr-s.concluido{background:#dcfce7;color:#15803d}.cr-s.semdatas{background:#fef3c7;color:#b45309}
+/* linhas de base */
+.gbase{position:absolute;top:34px;height:5px;border-radius:3px;background:#9CA3AF;opacity:.9;pointer-events:auto}
+.cr-b{color:#6B7280}.lb-dv{font-weight:700}.lb-dv.pos{color:#B91C1C}.lb-dv.neg{color:#047857}
 </style>
 </head>
 <body>
@@ -401,11 +404,12 @@ function cronogramaBar(b) {
     <select class="c" data-in="cr-sit" aria-label="Situação"><option value="">Situação: todas</option>${Object.entries(CR_SIT).map(([k, v]) => `<option value="${k}" ${c.sit === k ? "selected" : ""}>${v}</option>`).join("")}</select>
     <select class="c" data-in="cr-resp" aria-label="Responsável"><option value="">Responsável: todos</option>${S.users.map((u) => `<option value="${u.id}" ${c.resp === u.id ? "selected" : ""}>${esc(u.nome)}</option>`).join("")}</select>
     ${todosAtr ? `<span class="atrchip" role="status">⚠ ${todosAtr} ${todosAtr === 1 ? "item em atraso" : "itens em atraso"}</span>` : ""}
-    <span class="sp"></span><button class="btn" data-a="cr-exp">Expandir tudo</button><button class="btn" data-a="cr-col">Recolher tudo</button></div>`;
+    <span class="sp"></span><button class="btn" data-a="cr-exp">Expandir tudo</button><button class="btn" data-a="cr-col">Recolher tudo</button></div>
+    <div class="linha" style="margin:-4px 0 14px">${LB.bar(b)}</div>`;
 }
 
 function cronograma(b) {
-  const c = crCfg(), rows = crLinhas(b), ed = pode("edit"), h = hoje();
+  const c = crCfg(), rows = crLinhas(b), ed = pode("edit"), h = hoje(), base = LB.sel(b);
   const temCampo = (it, id) => camposDe(it.tipo, b).some((x) => x.id === id);
   const dataCel = (it, campo, sp, pai) => {
     const v = it.campos[campo] || "";
@@ -422,21 +426,23 @@ function cronograma(b) {
     const aberto = !c.fech.has(it.id), neg = ["INITIATIVE", "EPIC", "FEATURE"].includes(it.tipo);
     const dur = sp ? crDiasUteis(sp.ini, sp.fim) : null, pc = pctG(it);
     const col = S.boards.find((x) => x.id === it.boardId)?.colunas.find((x) => x.id === it.col);
+    const bs = base ? LB.span(it, base) : null, dv = base ? LB.desvio(it, base) : null;
+    const baseCels = base ? `<td class="cr-n cr-b">${bs ? fmtData(bs.ini) : "—"}</td><td class="cr-n cr-b">${bs ? fmtData(bs.fim) : "—"}</td><td class="cr-n lb-dv ${LB.clsDesvio(dv)}" title="${dv == null ? (bs ? "" : "Item sem datas na linha de base (criado depois ou sem datas)") : "Fim atual menos o fim da linha de base"}">${bs || dv != null ? LB.txtDesvio(dv) : "novo"}</td>` : "";
     return `<tr class="cr-l ${s.k === "atraso" && s.txt.startsWith("⚠") ? "cr-atr" : ""}">
       <td><div class="linha" style="gap:6px;flex-wrap:nowrap;padding-left:${n * 20}px">${tem ? `<button class="btn s cr-t" data-a="cr-tg" data-id="${it.id}" aria-expanded="${aberto}" aria-label="${aberto ? "Recolher" : "Expandir"}">${aberto ? "▾" : "▸"}</button>` : '<span class="cr-t"></span>'}
         ${tchip(it.tipo)}<span class="cr-cod">${codigo(it)}</span><button class="cr-tit ${neg ? "neg" : ""}" data-a="abrir" data-id="${it.id}" title="${esc(it.titulo)}">${esc(it.titulo)}</button></div></td>
       <td>${it.resp.length ? avs(it.resp) : '<span class="cr-calc">—</span>'}</td>
       <td><span class="chip">${esc(col?.nome || "")}</span></td>
-      <td>${dataCel(it, "f_ini", sp, comFilhosDatas)}</td><td>${dataCel(it, "f_ent", sp, comFilhosDatas)}</td>
+      <td>${dataCel(it, "f_ini", sp, comFilhosDatas)}</td><td>${dataCel(it, "f_ent", sp, comFilhosDatas)}</td>${baseCels}
       <td class="cr-n">${dur != null ? dur + " d" : "—"}</td>
       <td class="cr-n">${it.campos.f_conc ? fmtData(it.campos.f_conc) : "—"}</td>
       <td><span class="cr-s ${s.k}">${esc(s.txt)}</span></td>
       <td><span class="linha" style="gap:6px;flex-wrap:nowrap"><span class="bar" style="flex:1;min-width:50px" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pc}%"></i></span><span class="cr-n" style="width:34px">${pc}%</span></span></td></tr>`;
   }).join("");
   return `${cronogramaBar(b)}<div class="painel" style="overflow:auto"><table class="cr-tab"><caption style="position:absolute;left:-9999px">Cronograma do board</caption>
-    <thead><tr><th>Item</th><th>Responsável</th><th>Status</th><th>Início</th><th>Fim</th><th class="cr-n">Duração</th><th class="cr-n">Entrega</th><th>Situação</th><th>Progresso</th></tr></thead>
-    <tbody>${corpo || `<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--suave)">${c.sit || c.resp ? "Nenhum item com esse filtro." : "Este board ainda não tem cards."}</td></tr>`}</tbody></table></div>
-    <p style="font-size:12px;color:var(--suave)">Duração em dias úteis. Datas de Initiatives, Epics e Features são calculadas a partir dos itens filhos; nos demais, edite direto na tabela.</p>`;
+    <thead><tr><th>Item</th><th>Responsável</th><th>Status</th><th>Início</th><th>Fim</th>${base ? '<th class="cr-n cr-b" title="Início planejado na linha de base">Início base</th><th class="cr-n cr-b" title="Fim planejado na linha de base">Fim base</th><th class="cr-n" title="Fim atual − fim da linha de base">Desvio</th>' : ""}<th class="cr-n">Duração</th><th class="cr-n">Entrega</th><th>Situação</th><th>Progresso</th></tr></thead>
+    <tbody>${corpo || `<tr><td colspan="${base ? 12 : 9}" style="text-align:center;padding:30px;color:var(--suave)">${c.sit || c.resp ? "Nenhum item com esse filtro." : "Este board ainda não tem cards."}</td></tr>`}</tbody></table></div>
+    <p style="font-size:12px;color:var(--suave)">Duração em dias úteis. Datas de Initiatives, Epics e Features são calculadas a partir dos itens filhos; nos demais, edite direto na tabela. Desvio = fim atual − fim da linha de base (vermelho = atrasou; verde = adiantou).</p>`;
 }
 
 /* eventos próprios da visão */
@@ -462,6 +468,75 @@ document.addEventListener("change", async (e) => {
     if (!r || !r.erro) toast("Data atualizada.");
     render();
   }
+});
+</script>
+<script>
+"use strict";
+/* ===== Linhas de base (planejado original) =====
+   Cada linha de base é uma fotografia das datas (início e fim) de todos os cards de um board.
+   A primeira é a original (primeiro cronograma que entrou no board); novas versões guardam replanejamentos.
+   Usa as funções do app (S, U, board, filhosDe, esc, fmtData, diffI, pode, toast, render, epicSel) e dois adaptadores:
+   `salvarLinhaBase(boardId, nome)` e `exportarCards(boardId, epicId)`. Este mesmo arquivo roda no quadros-js e na demo. */
+
+const LB = {
+  lista: (b) => (S.linhasBase || []).filter((l) => l.boardId === b.id),
+  /** Linha de base escolhida para comparar (padrão: a original, a primeira). */
+  sel(b) {
+    const l = LB.lista(b), id = (U.lb ||= {})[b.id];
+    return l.find((x) => x.id === id) || l[0] || null;
+  },
+  proprio(it, base) {
+    const d = base.dados[it.id];
+    if (!d || (!d[0] && !d[1])) return null;
+    const a = d[0] || d[1], z = d[1] || d[0];
+    return a <= z ? { ini: a, fim: z } : { ini: z, fim: a };
+  },
+  /** Mesma regra do spanDe (pais = união dos filhos), mas com as datas da linha de base. Null se o item não existia na base. */
+  span(it, base) {
+    if (!base) return null;
+    const juntarB = (l) => (l.length ? { ini: l.reduce((m, x) => (x.ini < m ? x.ini : m), l[0].ini), fim: l.reduce((m, x) => (x.fim > m ? x.fim : m), l[0].fim) } : null);
+    const fs = () => filhosDe(it.id).filter((f) => f.tipo !== "BUG").map((f) => LB.span(f, base)).filter(Boolean);
+    if (["INITIATIVE", "EPIC", "FEATURE"].includes(it.tipo)) return juntarB(fs()) || LB.proprio(it, base);
+    if (it.tipo === "USER_STORY") return LB.proprio(it, base) || juntarB(fs());
+    return LB.proprio(it, base);
+  },
+  /** Desvio do fim, em dias corridos: positivo = terminará depois do planejado. Null se não há base ou datas. */
+  desvio(it, base) {
+    const a = spanDe(it), z = LB.span(it, base);
+    return a && z ? diffI(z.fim, a.fim) : null;
+  },
+  txtDesvio(d) { return d == null ? "—" : d > 0 ? `+${d} d` : d < 0 ? `−${-d} d` : "0"; },
+  clsDesvio(d) { return d > 0 ? "pos" : d < 0 ? "neg" : ""; },
+  data: (t) => new Date(t).toLocaleDateString("pt-BR"),
+
+  /** Barra: escolha da linha de base, salvar nova versão e exportar para Excel (respeita o filtro de Epic). */
+  bar(b) {
+    const l = LB.lista(b), s = LB.sel(b);
+    const ed = pode("edit");
+    return `<label class="linha" style="gap:6px">Linha de base: ${l.length
+      ? `<select class="c" data-in="lb-sel" aria-label="Linha de base para comparar" style="max-width:260px">${l.map((x, k) => `<option value="${x.id}" ${s && x.id === s.id ? "selected" : ""}>${k + 1}. ${esc(x.nome)} · ${LB.data(x.criada)}</option>`).join("")}</select>`
+      : `<span style="color:var(--suave)">nenhuma ainda</span>`}</label>
+      ${ed ? `<button class="btn" data-a="lb-save" title="Guarda as datas atuais como uma nova versão do planejamento">＋ Salvar linha de base</button>` : ""}
+      <button class="btn" data-a="lb-exp" title="Exporta os cards ${epicSel(b) ? "do filtro atual" : "do board"} para Excel; edite as datas e importe de volta">⇩ Exportar Excel</button>`;
+  },
+};
+
+document.addEventListener("click", async (e) => {
+  const el = e.target.closest("[data-a^='lb-']"); if (!el) return;
+  const b = board(), a = el.dataset.a;
+  if (a === "lb-exp") { exportarCards(b.id, epicSel(b)); return; }
+  if (a === "lb-save") {
+    const n = LB.lista(b).length + 1;
+    const nome = window.prompt("Nome da nova linha de base (guarda as datas atuais de todos os cards deste board):", `Linha de base ${n}`);
+    if (nome === null) return;
+    const r = await salvarLinhaBase(b.id, nome);
+    if (!r || !r.erro) { toast("Linha de base salva."); (U.lb ||= {})[b.id] = (S.linhasBase || []).filter((l) => l.boardId === b.id).at(-1)?.id; }
+    render();
+  }
+});
+document.addEventListener("change", (e) => {
+  const el = e.target.closest("[data-in='lb-sel']"); if (!el) return;
+  (U.lb ||= {})[board().id] = el.value; render();
 });
 </script>
 <script>
@@ -534,7 +609,7 @@ function seed(){
     if(o.prio)it.campos.f_prio=o.prio;if(o.pts!=null)it.campos.f_pts=o.pts;if(o.mod)it.campos.f_mod=o.mod;if(o.ent)it.campos.f_ent=o.ent;if(o.ini)it.campos.f_ini=o.ini;if(o.conc)it.campos.f_conc=o.conc;
     items.push(it);return it};
   const b=novoBoard('Delivery SAP','SAP','#0F766E');
-  const est={users,boards,items,campos,_proj:[],ui:{papel:'ADMIN',boardId:b.id,nivel:'USER_STORY',visao:'board',expand:true,g:{modo:'epics',proj:null,zoom:'mes'}}};
+  const est={users,boards,items,campos,_proj:[],linhasBase:[],ui:{papel:'ADMIN',boardId:b.id,nivel:'USER_STORY',visao:'board',expand:true,g:{modo:'epics',proj:null,zoom:'mes'}}};
   anexarProjetos(est);
   return est;
 }
@@ -546,19 +621,32 @@ function anexarProjetos(est){
   const novos=DADOS.projetos.filter(p=>!est._proj.includes(p.n));
   if(!novos.length)return 0;
   const idDe=n=>{let u=est.users.find(x=>x.nome===n);if(!u){u={id:'u'+uid(),nome:n,cor:CORES_USU[est.users.length%CORES_USU.length]};est.users.push(u)}return u.id};
+  const criadosAgora=[];
   const add=(n,pai)=>{
     const k=est.items.length;
     const it={id:'i'+uid(),boardId:b.id,num:b.prox++,tipo:n.t,titulo:n.n,desc:n.d||'',col:b.colunas[n.c].id,parent:pai?pai.id:null,resp:(n.r||[]).map(idDe),campos:{},ordem:k,criado:Date.now()-86400000*(3+k%9),atual:Date.now()-3600000*(k%30+1),coms:[],hist:[{q:'u1',a:'criou o card',t:Date.now()-86400000*3}]};
     if(n.i)it.campos.f_ini=n.i;if(n.f)it.campos.f_ent=n.f;if(n.k)it.campos.f_conc=n.k;
-    est.items.push(it);(n.h||[]).forEach(h=>add(h,it));return it};
+    est.items.push(it);criadosAgora.push(it);(n.h||[]).forEach(h=>add(h,it));return it};
   novos.forEach(p=>{add(p,null);est._proj.push(p.n)});
+  /* os cards que entram agora fazem parte da linha de base original (primeiro cronograma do board) */
+  est.linhasBase=est.linhasBase||[];
+  let lb=est.linhasBase.find(l=>l.boardId===b.id);
+  if(!lb){lb={id:'lb'+uid(),boardId:b.id,nome:'Linha de base 1 (original)',autor:'carga inicial',criada:Date.now(),dados:{}};est.linhasBase.push(lb)}
+  for(const it of criadosAgora)if(it.campos.f_ini||it.campos.f_ent)lb.dados[it.id]=[it.campos.f_ini||null,it.campos.f_ent||null];
   return novos.length;
 }
 
 /* ===== Estado ===== */
 let S;try{S=JSON.parse(localStorage.getItem(CHAVE))}catch{}
 if(!S||!S.boards)S=seed();
-else if(anexarProjetos(S))try{localStorage.setItem(CHAVE,JSON.stringify(S))}catch{}
+else{
+  if(!S.linhasBase){ /* estados salvos antes das linhas de base: as datas de hoje viram a linha de base original (uma única vez) */
+    S.linhasBase=[];
+    for(const b of S.boards){const dados={};S.items.filter(i=>i.boardId===b.id).forEach(i=>{if(i.campos.f_ini||i.campos.f_ent)dados[i.id]=[i.campos.f_ini||null,i.campos.f_ent||null]});
+      if(Object.keys(dados).length)S.linhasBase.push({id:'lb'+uid(),boardId:b.id,nome:'Linha de base 1 (original)',autor:'migração',criada:Date.now(),dados})}
+  }
+  anexarProjetos(S);try{localStorage.setItem(CHAVE,JSON.stringify(S))}catch{}
+}
 (function migrarCardDatas(){ /* datas do cronograma passam a aparecer na face do card (uma única vez) */
   if(S._datasNoCard)return;S._datasNoCard=true;
   S.campos.forEach(c=>{if(c.id==='f_ini'||c.id==='f_ent')c.card=true});
@@ -908,11 +996,13 @@ function ganttBar(b){
   return`<div class="linha" style="margin-bottom:14px">${epicSelect(b)}
    ${todosAtr?`<span class="atrchip" role="status">⚠ ${todosAtr} ${todosAtr===1?'item em atraso':'itens em atraso'}</span>`:''}
    <span class="sp"></span><div class="seg" role="group" aria-label="Zoom">${[['semana','Semana'],['mes','Mês'],['trimestre','Trimestre']].map(([k,n])=>`<button class="${g.zoom===k?'on':''}" data-a="gzoom" data-id="${k}">${n}</button>`).join('')}</div>
-   <button class="btn" data-a="ghoje">Hoje</button><button class="btn" data-a="gexp">Expandir tudo</button><button class="btn" data-a="gcol">Recolher tudo</button></div>`;
+   <button class="btn" data-a="ghoje">Hoje</button><button class="btn" data-a="gexp">Expandir tudo</button><button class="btn" data-a="gcol">Recolher tudo</button></div>
+   <div class="linha" style="margin:-4px 0 14px">${LB.bar(b)}</div>`;
 }
 function gantt(b){
   const g=gcfg(),rows=ganttRows(b),px=GPX[g.zoom];U.gpx=px;
-  const spans=rows.map(r=>spanDe(r.it)),ds=spans.filter(Boolean),h=hoje();
+  const base=LB.sel(b),bspans=rows.map(r=>base?LB.span(r.it,base):null);
+  const spans=rows.map(r=>spanDe(r.it)),ds=spans.concat(bspans).filter(Boolean),h=hoje();
   let min=ds.length?ds.reduce((m,x)=>x.ini<m?x.ini:m,ds[0].ini):h,max=ds.length?ds.reduce((m,x)=>x.fim>m?x.fim:m,ds[0].fim):h;
   if(h<min)min=h;if(h>max)max=h;
   let A=addIso(min,-7);const dow=new Date(msI(A)).getUTCDay();A=addIso(A,-((dow+6)%7));const B0=addIso(max,21),dias=Math.max(diffI(A,B0),Math.ceil(900/px)),B=addIso(A,dias),W=dias*px;U.gA=A;
@@ -930,6 +1020,7 @@ function gantt(b){
       const lab=atr?`<span class="glab r" style="left:${x+w+8}px">⚠ ${atr} ${atr===1?'dia':'dias'} de atraso · ${dt}</span>`:`<span class="glab" style="left:${x+w+8}px">${dt}</span>`;
       if(sum)T=`<div class="gsum" style="left:${x}px;width:${w}px;background:${cor};color:${cor}"></div>${lab}${nAtr?`<span class="glab r" style="left:${x+w+8+100}px;display:none"></span>`:''}`;
       else{const own=!sp.der&&pode('edit');T=`<div class="gbar ${atr?'late':''} ${own?'mv':''}" data-g="${it.id}" style="left:${x}px;width:${w}px;background:${cor}" role="img" aria-label="${esc(it.titulo)}: ${dt}${atr?', '+atr+' dias de atraso':''}"><i style="width:${pc}%"></i><span>${pc}%</span>${own?'<b class="rz l" data-edge="l"></b><b class="rz r" data-edge="r"></b>':''}</div>${lab}`}}
+    const bs=bspans[i];if(bs){const bx=X(bs.ini),bw=Math.max((diffI(bs.ini,bs.fim)+1)*px,6),dv=sp?diffI(bs.fim,sp.fim):0;T+=`<div class="gbase" style="left:${bx}px;width:${bw}px" title="Linha de base: ${fmtData(bs.ini).slice(0,5)} → ${fmtData(bs.fim).slice(0,5)}${sp?' ('+LB.txtDesvio(dv)+' no fim)':''}"></div>`}
     return`<div class="grow ${atr?'atr':''}">${L}<div class="gt" style="width:${W}px;background-size:${px*7}px 100%">${T}</div></div>`}).join('');
   const nome=item(g.epic)&&item(g.epic).boardId===b.id?'Projeto: '+esc(item(g.epic).titulo):'Todos os cards';
   return`<div class="gwrap" id="gw"><div class="gin" style="width:${430+W}px"><div class="ghead"><div class="gl">${nome}</div><div class="gtime" style="width:${W}px">${head}</div></div>${lin||'<p style="padding:30px;color:var(--suave)">Nenhum item para exibir.</p>'}
@@ -946,6 +1037,19 @@ document.addEventListener('pointerup',()=>{if(!gd)return;const{it,sp,mode,dd}=gd
   let ini=sp.ini,fim=sp.fim;if(mode==='m'){ini=addIso(ini,dd);fim=addIso(fim,dd)}else if(mode==='l')ini=addIso(ini,dd);else fim=addIso(fim,dd);
   it.campos.f_ini=ini;it.campos.f_ent=fim;log(it,`alterou as datas no Gantt (${fmtData(ini)} → ${fmtData(fim)})`);toast('Datas atualizadas.');R()});
 
+/* ===== Linhas de base: adaptadores usados em linhabase.js ===== */
+const fotoDatas=boardId=>{const r={};S.items.filter(i=>i.boardId===boardId).forEach(i=>{if(i.campos.f_ini||i.campos.f_ent)r[i.id]=[i.campos.f_ini||null,i.campos.f_ent||null]});return r};
+async function salvarLinhaBase(boardId,nome){
+  S.linhasBase=S.linhasBase||[];
+  const n=S.linhasBase.filter(l=>l.boardId===boardId).length+1;
+  S.linhasBase.push({id:'lb'+uid(),boardId,nome:(String(nome||'').trim()||`Linha de base ${n}`).slice(0,80),autor:'Administrador',criada:Date.now(),dados:fotoDatas(boardId)});
+  salvar();return{};
+}
+async function exportarCards(boardId,epic){
+  const b=S.boards.find(x=>x.id===boardId),blob=await exportarXlsx(b,epic),l=document.createElement('a');
+  const it=epic?item(epic):null;
+  l.href=URL.createObjectURL(blob);l.download=`cards-${b.prefixo}${it?'-'+codigo(it):''}-${hoje()}.xlsx`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),2000);
+}
 /* ===== Importação por planilha Excel (.xlsx) — roda inteira no navegador ===== */
 const XL={
   crcT:(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})(),
@@ -1011,7 +1115,7 @@ const XL={
 };
 const nrm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const TIPO_NOME={initiative:'INITIATIVE',iniciativa:'INITIATIVE',epic:'EPIC',feature:'FEATURE',userstory:'USER_STORY',us:'USER_STORY',historia:'USER_STORY',historiadeusuario:'USER_STORY',task:'TASK',tarefa:'TASK',bug:'BUG'};
-const COL_FIXAS={id:'id',paiid:'pai',idpai:'pai',tipo:'tipo',titulo:'titulo',pai:'pai',status:'status',responsaveis:'resp',responsavel:'resp',descricao:'desc'};
+const COL_FIXAS={codigo:'codigo',id:'id',paiid:'pai',idpai:'pai',tipo:'tipo',titulo:'titulo',pai:'pai',status:'status',responsaveis:'resp',responsavel:'resp',descricao:'desc'};
 const ROT_DADO={TEXTO_CURTO:'Texto curto',TEXTO_LONGO:'Texto longo',NUMERO:'Número',DATA:'Data (dd/mm/aaaa)',LISTA:'Lista',MULTISSELECAO:'Várias opções separadas por ;',USUARIO:'Nome do usuário',CHECKBOX:'Sim / Não',MOEDA:'Valor em R$',URL:'Link (http...)',FORMULA:'Calculado'};
 const impCampos=()=>S.campos.filter(c=>c.tipo!=='FORMULA'&&Object.values(c.tipos).some(t=>t.ativo));
 const brData=iso=>iso.split('-').reverse().join('/');
@@ -1032,6 +1136,34 @@ async function modeloXlsx(b){
   const validacoes=listas.map((l,k)=>({sqref:`${l.c}2:${l.c}201`,formula:`Listas!$${lt(k)}$2:$${lt(k)}$${l.v.length+1}`}));
   return XL.criar([{nome:'Cards',larguras:[8,14,38,12,16,20,30,...cp.map(()=>18)],linhas:[cab,...exs,...vazias],validacoes},{nome:'Instruções',larguras:[24,70,34,26],linhas:ins},{nome:'Listas',larguras:listas.map(()=>22),linhas:linL}]);
 }
+/* Exporta os cards do board (ou de um Initiative/Epic e tudo abaixo dele) no formato da importação, com a coluna Código. */
+async function exportarXlsx(b,epic){
+  const campos=impCampos(),todos=S.items.filter(i=>i.boardId===b.id);
+  const ord=(x,z)=>TIPOS.indexOf(x.tipo)-TIPOS.indexOf(z.tipo)||x.num-z.num,filhos=id=>todos.filter(i=>i.parent===id).sort(ord);
+  const raizes=epic&&todos.find(i=>i.id===epic)?[todos.find(i=>i.id===epic)]:todos.filter(i=>!i.parent||!todos.some(p=>p.id===i.parent)).sort(ord);
+  const lista=[];const desce=it=>{lista.push(it);filhos(it.id).forEach(desce)};raizes.forEach(desce);
+  const idL=new Map(lista.map((it,k)=>[it.id,k+1])),cod=it=>`${b.prefixo}-${it.num}`;
+  const base=(S.linhasBase||[]).find(l=>l.boardId===b.id),bd=base?base.dados:{};
+  const cel=(c,v)=>{if(v==null||v==='')return'';if(c.tipo==='DATA')return brData(String(v));if(c.tipo==='USUARIO')return S.users.find(u=>u.id===v)?.nome??'';if(Array.isArray(v))return v.join('; ');if(typeof v==='boolean')return v?'Sim':'';if(typeof v==='number')return v;return String(v)};
+  const cab=['Código','ID','Tipo *','Título *','Pai (ID)','Status','Responsáveis','Descrição',...campos.map(c=>c.nome),'Início base','Fim base'];
+  const linhas=lista.map(it=>{const pai=it.parent?todos.find(p=>p.id===it.parent):null;
+    return[cod(it),idL.get(it.id),INFO[it.tipo].n,it.titulo,pai?(idL.get(pai.id)??cod(pai)):'',b.colunas.find(c=>c.id===it.col)?.nome??'',it.resp.map(r=>S.users.find(u=>u.id===r)?.nome).filter(Boolean).join('; '),it.desc||'',
+      ...campos.map(c=>c.tipos[it.tipo]?.ativo?cel(c,it.campos[c.id]):''),bd[it.id]?.[0]?brData(bd[it.id][0]):'',bd[it.id]?.[1]?brData(bd[it.id][1]):'']});
+  const extras=Array.from({length:60},(_,k)=>['',lista.length+k+1]),total=linhas.length+extras.length;
+  const lt=i=>{let t='';for(i++;i>0;i=Math.floor((i-1)/26))t=String.fromCharCode(65+((i-1)%26))+t;return t};
+  const listas=[{t:'Tipo',v:TIPOS.map(x=>INFO[x].n),c:lt(2)},{t:'Status',v:b.colunas.map(c=>c.nome),c:lt(5)}];
+  campos.forEach((c,k)=>{if(c.tipo==='LISTA'&&c.opcoes?.length)listas.push({t:c.nome,v:c.opcoes,c:lt(8+k)})});
+  const alt=Math.max(...listas.map(l=>l.v.length)),linL=[listas.map(l=>l.t),...Array.from({length:alt},(_,r)=>listas.map(l=>l.v[r]??''))];
+  const validacoes=listas.map((l,k)=>({sqref:`${l.c}2:${l.c}${total+1}`,formula:`Listas!$${lt(k)}$2:$${lt(k)}$${l.v.length+1}`}));
+  const ins=[['Como usar',''],
+    ['Atualizar cards','Altere as células que quiser (datas, status, responsáveis, título...) e importe a planilha de volta em Importar cards. Linhas com Código atualizam o card correspondente. Célula vazia = mantém o valor atual.'],
+    ['Cards novos','Preencha uma linha sem Código (as últimas linhas já vêm numeradas na coluna ID). Informe o Tipo e o Título e, em Pai (ID), o ID da linha pai ou o código de um card existente.'],
+    ['Não altere','A coluna Código, o Tipo de cards existentes e as colunas Início base e Fim base (são só informativas: mostram as datas da primeira linha de base). Não renomeie os cabeçalhos nem a aba Listas.'],
+    ['Datas','dd/mm/aaaa. Data de entrega é preenchida sozinha quando o card entra numa coluna Concluído, mas pode ser editada aqui.'],
+    ['Linha de base','A linha de base guarda as datas planejadas originais. Ao importar, marque "Salvar como nova linha de base" se o replanejamento foi aprovado; as datas originais continuam disponíveis para comparação.'],
+    ['Escopo desta planilha',epic&&todos.find(i=>i.id===epic)?`${cod(todos.find(i=>i.id===epic))} e tudo que está abaixo dele`:`Board ${b.nome}`]];
+  return XL.criar([{nome:'Cards',larguras:[11,6,14,42,12,16,24,30,...campos.map(()=>18),13,13],linhas:[cab,...linhas,...extras],validacoes},{nome:'Instruções',larguras:[22,100],linhas:ins},{nome:'Listas',larguras:listas.map(()=>22),linhas:linL}]);
+}
 function impData(c){
   if(c.num){const n=Number(c.v);if(n>0&&n<80000)return new Date(Date.UTC(1899,11,30)+Math.floor(n)*864e5).toISOString().slice(0,10)}
   const t=c.v.trim();let m=/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(t),iso;
@@ -1051,12 +1183,12 @@ function impConv(c,cel){
     default:return t}
 }
 /* Valida (e, se !simular e sem erros, grava) a planilha. Tudo ou nada: trabalha numa cópia dos cards. */
-async function importarXlsx(b,ab,simular){
+async function importarXlsx(b,ab,simular,nomeNovaBase=''){
   if(!pode('edit'))return{falha:'Perfil Leitor não pode importar cards.'};
   let linhas;try{linhas=await XL.ler(ab)}catch(e){return{falha:e.message}}
   const ci=linhas.findIndex(l=>l.c.some(c=>c&&c.v.trim()));if(ci<0)return{falha:'A planilha está vazia.'};
   const campos=impCampos(),mapa=[],avisos=[],usados=new Set();
-  linhas[ci].c.forEach((c,i)=>{const r=c?.v?.trim().replace(/\s*\*$/,'');if(!r)return;const k=nrm(r),fx=COL_FIXAS[k],cp=campos.find(x=>nrm(x.nome)===k),ch=fx??cp?.id;
+  linhas[ci].c.forEach((c,i)=>{const r=c?.v?.trim().replace(/\s*\*$/,'');if(!r)return;const k=nrm(r);if(['iniciobase','fimbase','desvio'].includes(k))return;const fx=COL_FIXAS[k],cp=campos.find(x=>nrm(x.nome)===k),ch=fx??cp?.id;
     if(!ch){avisos.push(`Coluna "${r}" não corresponde a nenhum campo e foi ignorada.`);return}
     if(usados.has(ch)){avisos.push(`Coluna "${r}" repetida: só a primeira foi usada.`);return}usados.add(ch);mapa.push({i,ch,campo:fx?null:cp})});
   for(const f of['tipo','titulo'])if(!usados.has(f))return{falha:`A planilha precisa ter a coluna "${f==='tipo'?'Tipo':'Título'}".`};
@@ -1064,7 +1196,7 @@ async function importarXlsx(b,ab,simular){
   const dados=linhas.slice(ci+1).filter(l=>l.c.some((c,i)=>c&&c.v.trim()&&i!==idxId));
   if(!dados.length)return{falha:'Nenhuma linha de dados encontrada abaixo do cabeçalho.'};
   if(dados.length>2000)return{falha:`A planilha tem ${dados.length} linhas; o máximo por importação é 2000.`};
-  const erros=[],criados=[],novos=[];let prox=b.prox;
+  const erros=[],criados=[],novos=[],atualizacoes=[],atualizados=[],usadosCod=new Map();let prox=b.prox,semMud=0;
   const exist=S.items.filter(i=>i.boardId===b.id),porCod=new Map(exist.map(i=>[`${b.prefixo}-${i.num}`,i])),porTit=new Map(),novosTit=new Map();
   const idx=m=>i=>{const k=nrm(i.titulo);m.set(k,[...(m.get(k)||[]),i])};exist.forEach(idx(porTit));
   const chId=v=>/^\d+(\.0+)?$/.test(String(v).trim())?String(Number(v)):String(v).trim().toLowerCase(),porId=new Map();
@@ -1072,15 +1204,23 @@ async function importarXlsx(b,ab,simular){
   const memo=new Map(),curso=new Set();
   const processar=l=>{if(memo.has(l))return memo.get(l);if(curso.has(l)){erros.push({linha:l.n,mensagem:'Referência circular nos IDs: um card não pode ser pai de si mesmo, direta ou indiretamente.'});return null}
     curso.add(l);const r=executar(l);curso.delete(l);memo.set(l,r);return r};
+  const codOf=i=>`${b.prefixo}-${i.num}`,nmU=id=>S.users.find(u=>u.id===id)?.nome??'?';
+  const fmV=(c,v)=>v==null||v===''?'—':c.tipo==='DATA'?brData(String(v)):c.tipo==='USUARIO'?nmU(v):Array.isArray(v)?v.join('; '):typeof v==='boolean'?(v?'Sim':'Não'):String(v);
   const executar=l=>{
     if(l.dup)return null;
     const cel=ch=>{const m=mapa.find(x=>x.ch===ch),c=m?l.c[m.i]:undefined;return c&&c.v.trim()!==''?c:null},falha=m=>{erros.push({linha:l.n,mensagem:m});return null};
-    const tc=cel('tipo'),tipo=tc?TIPO_NOME[nrm(tc.v)]:null;
+    /* linha com Código = atualiza o card existente; sem Código = cria um card novo */
+    const cc=cel('codigo');let ex=null;
+    if(cc){const cd=cc.v.trim().toUpperCase();ex=porCod.get(cd)||null;
+      if(!ex)return falha(`Código "${cc.v.trim()}" não existe neste board.`);
+      if(usadosCod.has(cd))return falha(`Código ${cd} repetido (já usado na linha ${usadosCod.get(cd)}).`);usadosCod.set(cd,l.n)}
+    const tc=cel('tipo'),tipo=ex?ex.tipo:(tc?TIPO_NOME[nrm(tc.v)]:null);
+    if(ex&&tc&&TIPO_NOME[nrm(tc.v)]!==ex.tipo)return falha(`O tipo de ${codOf(ex)} é ${INFO[ex.tipo].n} e não pode ser alterado pela planilha.`);
     if(!tipo)return falha(tc?`Tipo "${tc.v.trim()}" inválido. Use: ${TIPOS.map(t=>INFO[t].n).join(', ')}.`:'Informe o tipo do card.');
-    const titulo=cel('titulo')?.v.trim();if(!titulo)return falha('Informe o título.');
+    const titulo=cel('titulo')?.v.trim()??(ex?ex.titulo:'');if(!titulo)return falha('Informe o título.');
     if(titulo.length>200)return falha('O título deve ter até 200 caracteres.');
-    let pai=null;const pc=cel('pai');
-    if(pc){const ref=pc.num?String(Number(pc.v)):pc.v.trim();
+    let pai=ex&&ex.parent?item(ex.parent):null;const pc=cel('pai');
+    if(pc){pai=null;const ref=pc.num?String(Number(pc.v)):pc.v.trim();
       if(porId.has(chId(ref))||/^\d+(\.0+)?$/.test(ref)){
         const pr=porId.get(chId(ref));
         if(!pr)return falha(`Pai (ID ${chId(ref)}) não encontrado: não existe linha com esse ID na coluna ID.`);
@@ -1092,47 +1232,83 @@ async function importarXlsx(b,ab,simular){
         if(lista.length>1)return falha(`Pai "${ref}" é ambíguo (há ${lista.length} cards com esse título). Use o ID ou o código.`);pai=lista[0]}
       if(!PAI[tipo])return falha(`${INFO[tipo].n} não pode ter item pai.`);
       if(pai.tipo!==PAI[tipo])return falha(`${INFO[tipo].n} não pode ter ${INFO[pai.tipo].n} como pai.`)}
-    const sc=cel('status');let col=b.colunas[0].id;
+    const sc=cel('status');let col=ex?ex.col:b.colunas[0].id;
     if(sc){const c=b.colunas.find(x=>nrm(x.nome)===nrm(sc.v));if(!c)return falha(`Status "${sc.v.trim()}" não existe neste board (${b.colunas.map(x=>x.nome).join(', ')}).`);col=c.id}
-    const resp=[],rc=cel('resp');
-    if(rc)for(const n of partir(rc.v)){const u=S.users.find(x=>nrm(x.nome)===nrm(n));if(!u)return falha(`Responsável "${n}" não encontrado.`);resp.push(u.id)}
+    let resp=ex?ex.resp:[];const rc=cel('resp');
+    if(rc){resp=[];for(const n of partir(rc.v)){const u=S.users.find(x=>nrm(x.nome)===nrm(n));if(!u)return falha(`Responsável "${n}" não encontrado.`);resp.push(u.id)}}
     const val={};
     for(const m of mapa){if(!m.campo)continue;const c=l.c[m.i];if(!c||c.v.trim()==='')continue;
       if(!m.campo.tipos[tipo]?.ativo)return falha(`O campo "${m.campo.nome}" não se aplica a ${INFO[tipo].n}. Deixe a célula vazia.`);
       try{const v=impConv(m.campo,c);if(!(m.campo.tipo==='CHECKBOX'&&v===false))val[m.campo.id]=v}catch(e){return falha(`Campo "${m.campo.nome}": ${e.message}.`)}}
+    const desc=cel('desc')?.v.trim();
+    if(ex){
+      const mud=[],cmud={};
+      if(titulo!==ex.titulo)mud.push({campo:'Título',de:ex.titulo,para:titulo});
+      if(desc!==undefined&&desc!==ex.desc)mud.push({campo:'Descrição',de:ex.desc?'…':'—',para:'…'});
+      if((pai?.id??null)!==(ex.parent??null))mud.push({campo:'Pai',de:ex.parent?codOf(item(ex.parent)):'—',para:pai?codOf(pai):'—'});
+      if(col!==ex.col)mud.push({campo:'Status',de:b.colunas.find(x=>x.id===ex.col)?.nome,para:b.colunas.find(x=>x.id===col)?.nome});
+      if(rc&&[...resp].sort().join()!==[...ex.resp].sort().join())mud.push({campo:'Responsáveis',de:ex.resp.map(nmU).join('; ')||'—',para:resp.map(nmU).join('; ')||'—'});
+      for(const[cid,v]of Object.entries(val)){const cp=campos.find(x=>x.id===cid),at=ex.campos[cid];if(JSON.stringify(v)!==JSON.stringify(at)){mud.push({campo:cp.nome,de:fmV(cp,at),para:fmV(cp,v)});cmud[cid]=v}}
+      if(!mud.length){semMud++;return ex}
+      atualizacoes.push({it:ex,titulo,desc,paiId:pai?.id??null,col,resp:rc?resp:null,cmud});
+      atualizados.push({linha:l.n,codigo:codOf(ex),tipo,titulo,mudancas:mud});return ex;
+    }
     const e=validar(b,tipo,val,resp);if(e)return falha(e);
-    const num=prox++,t=Date.now(),it={id:'i'+uid(),boardId:b.id,num,tipo,titulo,desc:(cel('desc')?.v.trim()||'').slice(0,20000),col,parent:pai?.id??null,resp,campos:val,ordem:S.items.length+novos.length,criado:t,atual:t,coms:[],hist:[{q:'u1',a:'criou o card (importação de planilha)',t}]};
+    const num=prox++,t=Date.now(),it={id:'i'+uid(),boardId:b.id,num,tipo,titulo,desc:(desc||'').slice(0,20000),col,parent:pai?.id??null,resp,campos:val,ordem:S.items.length+novos.length,criado:t,atual:t,coms:[],hist:[{q:'u1',a:'criou o card (importação de planilha)',t}]};
     novos.push(it);porCod.set(`${b.prefixo}-${num}`,it);idx(porTit)(it);idx(novosTit)(it);
     criados.push({linha:l.n,codigo:`${b.prefixo}-${num}`,tipo,titulo,pai:pc?(pc.num?String(Number(pc.v)):pc.v.trim()):'',status:b.colunas.find(x=>x.id===col)?.nome});
     return it;
   };
   for(const l of dados)processar(l);
   criados.sort((x,y)=>x.linha-y.linha);erros.sort((x,y)=>x.linha-y.linha);
-  const r={ok:!erros.length,total:dados.length,avisos,erros,linhas:criados};
-  if(!simular&&r.ok){S.items.push(...novos);b.prox=prox}
+  atualizados.sort((x,y)=>x.linha-y.linha);
+  const r={ok:!erros.length,total:dados.length,avisos,erros,linhas:criados,atualizados,semMudanca:semMud,novaBase:null};
+  if(!simular&&r.ok){
+    S.items.push(...novos);b.prox=prox;
+    for(const u of atualizacoes){const it=u.it;
+      if(u.titulo!==it.titulo)it.titulo=u.titulo;
+      if(u.desc!==undefined)it.desc=u.desc.slice(0,20000);
+      it.parent=u.paiId;
+      if(u.col!==it.col){const de=b.colunas.find(x=>x.id===it.col),para=b.colunas.find(x=>x.id===u.col);ajustaEntrega(it,de?.cat,para?.cat);it.col=u.col;log(it,`alterou o status (${de?.nome} → ${para?.nome})`)}
+      if(u.resp)it.resp=u.resp;
+      Object.assign(it.campos,u.cmud);
+      log(it,'alterou o card (importação de planilha)')}
+    /* a primeira carga do board vira a linha de base original; depois, só se o usuário pedir uma nova versão */
+    S.linhasBase=S.linhasBase||[];
+    const tem=S.linhasBase.some(l=>l.boardId===b.id);
+    if(!tem){if(Object.keys(fotoDatas(b.id)).length){S.linhasBase.push({id:'lb'+uid(),boardId:b.id,nome:'Linha de base 1 (original)',autor:'Administrador',criada:Date.now(),dados:fotoDatas(b.id)});r.novaBase='Linha de base 1 (original)'}}
+    else if(String(nomeNovaBase).trim()){const nm=String(nomeNovaBase).trim().slice(0,80);S.linhasBase.push({id:'lb'+uid(),boardId:b.id,nome:nm,autor:'Administrador',criada:Date.now(),dados:fotoDatas(b.id)});r.novaBase=nm}
+  }
   return r;
 }
 async function enviarPlanilha(simular){
   const im=U.imp;if(!im?.buf)return;const b=S.boards.find(x=>x.id===im.boardId);im.busy=true;im.feito=null;render();
-  const r=await importarXlsx(b,im.buf,simular);
-  if(r.falha)im.res=r;else if(simular)im.res=r;else if(r.ok){im.feito=r.linhas.length;im.res=null;im.buf=null;im.nome='';salvar()}else im.res=r;
+  const r=await importarXlsx(b,im.buf,simular,!simular&&im.nb?im.nbNome:'');
+  if(r.falha)im.res=r;else if(simular)im.res=r;else if(r.ok){im.feito={criados:r.linhas.length,atualizados:r.atualizados.length,semMudanca:r.semMudanca,base:r.novaBase};im.res=null;im.buf=null;im.nome='';im.nb=false;salvar()}else im.res=r;
   im.busy=false;render();
 }
 function importarPage(){
-  const im=U.imp||(U.imp={boardId:S.ui.boardId,nome:'',buf:null,res:null,busy:false,feito:null}),b=S.boards.find(x=>x.id===im.boardId)||S.boards[0];im.boardId=b.id;const r=im.res;
+  const im=U.imp||(U.imp={boardId:S.ui.boardId,nome:'',buf:null,res:null,busy:false,feito:null,nb:false,nbNome:'',ep:''}),b=S.boards.find(x=>x.id===im.boardId)||S.boards[0];im.boardId=b.id;const r=im.res;
   const tbl=(cab,l)=>`<div class="painel" style="overflow:auto;max-height:340px;margin-top:8px"><table><thead><tr>${cab.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${l.join('')}</tbody></table></div>`;
   return`<h1 style="margin:0 0 4px">Importar cards por planilha</h1><p style="color:var(--suave);margin:0 0 16px">Cada linha da planilha Excel vira um card e cada coluna preenche um campo com o valor da célula.</p>
   <div class="painel" style="padding:18px;margin-bottom:14px"><label class="r" for="imp-b" style="margin-top:0">Board de destino</label><select class="c" id="imp-b" data-in="imp-board" style="min-width:260px">${S.boards.map(x=>`<option value="${x.id}" ${x.id===b.id?'selected':''}>${esc(x.nome)} (${esc(x.prefixo)})</option>`).join('')}</select></div>
   <div class="painel" style="padding:18px;margin-bottom:14px"><h3 style="margin:0 0 6px">1. Baixe a planilha modelo</h3><p style="margin:0 0 10px;color:var(--suave)">O modelo já vem com as colunas dos campos atuais, linhas de exemplo (apague-as antes de importar) e uma aba <b>Instruções</b> com os valores aceitos. A coluna <b>ID</b> já vem numerada de 1 a 200: em <b>Pai (ID)</b>, digite o número do ID da linha do card pai (em qualquer ordem) ou, para um card que já existe, o código dele (ex.: ${esc(b.prefixo)}-1).</p><button class="btn p" data-a="imp-modelo">⬇ Baixar planilha modelo (.xlsx)</button></div>
+  <div class="painel" style="padding:18px;margin-bottom:14px"><h3 style="margin:0 0 6px">Ou atualize cards que já existem</h3>
+    <p style="margin:0 0 10px;color:var(--suave)">Exporte os cards (do board inteiro ou de um Initiative/Epic), ajuste datas, status, responsáveis ou títulos no Excel e envie de volta no passo 2. Linhas com <b>Código</b> atualizam o card; linhas sem código criam cards novos. Célula vazia mantém o valor atual. As datas originais ficam guardadas na <b>linha de base</b> para comparação.</p>
+    <div class="linha"><select class="c" data-in="imp-ep" aria-label="Escopo da exportação" style="min-width:260px;max-width:340px"><option value="">Board inteiro</option>${S.items.filter(i=>i.boardId===b.id&&(i.tipo==='INITIATIVE'||i.tipo==='EPIC')).sort((x,y)=>x.num-y.num).map(i=>`<option value="${i.id}" ${im.ep===i.id?'selected':''}>${codigo(i)} · ${esc(i.titulo)}</option>`).join('')}</select>
+    <button class="btn" data-a="imp-exp">⇩ Exportar cards (.xlsx)</button></div></div>
   <div class="painel" style="padding:18px"><h3 style="margin:0 0 6px">2. Envie a planilha preenchida</h3>
     <label class="btn" for="imp-arq" style="display:inline-block;cursor:pointer">📎 Escolher arquivo .xlsx</label><input type="file" id="imp-arq" data-in="imp-arq" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="position:absolute;opacity:0;width:1px;height:1px"><span style="margin-left:10px">${im.nome?esc(im.nome):'<span style="color:var(--suave)">nenhum arquivo selecionado</span>'}</span>
     ${im.busy?'<p role="status" style="color:var(--suave)">Processando…</p>':''}
-    ${im.feito!=null?`<div role="status" class="err" style="background:#D1FAE5;color:#065F46;margin-top:12px">✔ ${im.feito} ${im.feito===1?'card criado':'cards criados'} em ${esc(b.nome)}. <button class="btn s" data-a="board" data-id="${b.id}">Abrir o board</button></div>`:''}
+    ${im.feito!=null?`<div role="status" class="err" style="background:#D1FAE5;color:#065F46;margin-top:12px">✔ ${[im.feito.criados?`${im.feito.criados} ${im.feito.criados===1?'card criado':'cards criados'}`:'',im.feito.atualizados?`${im.feito.atualizados} ${im.feito.atualizados===1?'card atualizado':'cards atualizados'}`:'',im.feito.semMudanca?`${im.feito.semMudanca} sem alteração`:''].filter(Boolean).join(' · ')||'Nada a alterar'} em ${esc(b.nome)}${im.feito.base?` · linha de base salva: <b>${esc(im.feito.base)}</b>`:''}. <button class="btn s" data-a="board" data-id="${b.id}">Abrir o board</button></div>`:''}
     ${r?.falha?`<div class="err" role="alert" style="margin-top:12px">${esc(r.falha)}</div>`:''}
     ${r&&!r.falha?`<p style="margin:14px 0 6px"><b>${r.total}</b> ${r.total===1?'linha lida':'linhas lidas'}: ${r.ok?'<b style="color:#047857">todas válidas</b>':`<b style="color:#B91C1C">${r.erros.length} ${r.erros.length===1?'erro':'erros'}</b> — corrija a planilha e envie novamente (nada foi criado)`}.</p>
       ${r.avisos.map(a=>`<p class="mini" style="margin:2px 0;color:#92400E">⚠ ${esc(a)}</p>`).join('')}
       ${r.erros.length?tbl(['Linha','Problema'],r.erros.slice(0,200).map(e=>`<tr><td style="white-space:nowrap">${e.linha}</td><td style="color:#B91C1C">${esc(e.mensagem)}</td></tr>`)):''}
-      ${r.ok?tbl(['Linha','Tipo','Título','Pai','Status'],r.linhas.slice(0,300).map(l=>`<tr><td>${l.linha}</td><td>${ic(l.tipo,16)} ${INFO[l.tipo].n}</td><td>${esc(l.titulo)}</td><td>${esc(l.pai)}</td><td>${esc(l.status)}</td></tr>`))+`<div class="linha" style="justify-content:flex-end;margin-top:12px"><button class="btn p" data-a="imp-go" ${im.busy?'disabled':''}>Importar ${r.linhas.length} ${r.linhas.length===1?'card':'cards'}</button></div>`:''}`:''}
+      ${r.ok&&r.atualizados?.length?`<h4 style="margin:14px 0 4px">${r.atualizados.length} ${r.atualizados.length===1?'card será atualizado':'cards serão atualizados'}${r.semMudanca?` <span style="font-weight:400;color:var(--suave)">· ${r.semMudanca} sem alteração</span>`:''}</h4>`+tbl(['Linha','Card','Mudanças'],r.atualizados.slice(0,300).map(x=>`<tr><td>${x.linha}</td><td style="white-space:nowrap">${ic(x.tipo,16)} <b>${esc(x.codigo)}</b> ${esc(x.titulo)}</td><td>${x.mudancas.map(m=>`<div><b>${esc(m.campo)}</b>: <span style="color:var(--suave)">${esc(String(m.de))}</span> → ${esc(String(m.para))}</div>`).join('')}</td></tr>`)):''}
+      ${r.ok&&r.linhas.length?`<h4 style="margin:14px 0 4px">${r.linhas.length} ${r.linhas.length===1?'card novo será criado':'cards novos serão criados'}</h4>`:''}
+      ${r.ok&&!r.atualizados?.length&&!r.linhas.length?`<p style="color:var(--suave)">Nenhuma diferença encontrada: todos os ${r.semMudanca||r.total} cards já estão iguais à planilha.</p>`:''}
+      ${r.ok?(r.linhas.length?tbl(['Linha','Tipo','Título','Pai','Status'],r.linhas.slice(0,300).map(l=>`<tr><td>${l.linha}</td><td>${ic(l.tipo,16)} ${INFO[l.tipo].n}</td><td>${esc(l.titulo)}</td><td>${esc(l.pai)}</td><td>${esc(l.status)}</td></tr>`)):'')+(r.atualizados?.length||r.linhas.length?`<div class="linha" style="margin-top:12px;align-items:center">${LB.lista(b).length?`<label class="linha" style="gap:6px"><input type="checkbox" data-in="imp-nb" ${im.nb?'checked':''}> Salvar como nova linha de base</label>${im.nb?`<input class="c" data-in="imp-nbn" value="${esc(im.nbNome)}" placeholder="Nome (ex.: Replanejamento dezembro)" aria-label="Nome da nova linha de base" style="min-width:260px">`:''}`:`<span class="mini" style="color:var(--suave)">Este board ainda não tem linha de base: esta carga será salva como a linha de base original.</span>`}<span class="sp"></span><button class="btn p" data-a="imp-go" ${im.busy?'disabled':''}>Importar${r.linhas.length?` ${r.linhas.length} ${r.linhas.length===1?'novo':'novos'}`:''}${r.atualizados?.length?` e atualizar ${r.atualizados.length}`:''}</button></div>`:''):''}`:''}
   </div>`;
 }
 document.addEventListener('click',async e=>{
@@ -1141,17 +1317,22 @@ document.addEventListener('click',async e=>{
   if(a==='capacity'){U.page='capacity';U.card=null;render()}
   if(a==='cap'){Cap.acao(U,el.dataset,hoje());render()}
   else if(a==='imp-go')await enviarPlanilha(false);
+  else if(a==='imp-exp')await exportarCards(U.imp.boardId,U.imp.ep);
   else if(a==='imp-modelo'){const blob=await modeloXlsx(S.boards.find(x=>x.id===U.imp.boardId)),l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download='modelo-importacao-cards.xlsx';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),2000)}
 });
 document.addEventListener('change',async e=>{
   const el=e.target.closest('[data-in]');if(!el||!U.imp)return;const k=el.dataset.in;
   if(k==='cap-concl'){Cap.acao(U,{op:'concl',v:el.checked},hoje());render();return}
-  if(k==='imp-board'){U.imp.boardId=el.value;U.imp.res=null;U.imp.feito=null;render()}
+  if(k==='imp-board'){U.imp.boardId=el.value;U.imp.res=null;U.imp.feito=null;U.imp.ep='';render()}
+  else if(k==='imp-ep'){U.imp.ep=el.value;render()}
+  else if(k==='imp-nb'){U.imp.nb=el.checked;if(el.checked&&!U.imp.nbNome)U.imp.nbNome=`Linha de base ${LB.lista(S.boards.find(x=>x.id===U.imp.boardId)).length+1}`;render()}
   else if(k==='imp-arq'){const f=el.files[0];if(!f)return;U.imp.res=null;U.imp.feito=null;
     if(!/\.xlsx$/i.test(f.name)){U.imp.buf=null;U.imp.nome='';U.imp.res={falha:'Selecione um arquivo do Excel no formato .xlsx.'};render();return}
     if(f.size>5e6){U.imp.buf=null;U.imp.nome='';U.imp.res={falha:'O arquivo tem mais de 5 MB.'};render();return}
     U.imp.buf=await f.arrayBuffer();U.imp.nome=f.name;await enviarPlanilha(true)}
 });
+
+document.addEventListener('input',e=>{if(e.target.dataset?.in==='imp-nbn'&&U.imp)U.imp.nbNome=e.target.value});
 
 /* ===== Render ===== */
 function render(){

@@ -128,3 +128,9 @@ O nível **Initiative** (acima do Epic) existe no `quadros-js` e na demo; a vers
 
 ## Carregar cronogramas na demo
 Coloque o `.xlsx` em `dados-cronogramas/` e rode `python3 scripts/cronogramas-para-demo.py`. O script entende o formato dos cronogramas antigos e o "Modelo para importar" (Nível 1 = Feature, Nível 2 = User Story, Nível 3 = Task; o título da planilha vira o Epic). Quem já tem a demo salva no navegador recebe só os projetos novos, sem perder o que editou.
+
+## Linhas de base, exportação e reimportação (atualizar cronogramas pelo Excel)
+- **Linha de base** = fotografia das datas planejadas (início e fim) de todos os cards de um board. A **primeira** (original) é criada sozinha com o primeiro cronograma que entra no board e não pode ser excluída. Novas versões são salvas por **＋ Salvar linha de base** (Cronograma e Gantt) ou marcando "Salvar como nova linha de base" ao reimportar.
+- **Comparação:** no Cronograma, as colunas *Início base*, *Fim base* e *Desvio* (fim atual − fim da base; vermelho = atrasou, verde = adiantou). No Gantt, uma barra cinza fina sob cada barra mostra o planejado. Escolha qual versão comparar no seletor "Linha de base".
+- **Exportar:** botão "⇩ Exportar Excel" (Cronograma/Gantt, respeita o filtro de Initiative/Epic) ou, em Importar cards, escolha o board inteiro ou um Epic. A planilha traz a coluna **Código** (ex.: SAP-12), as colunas da importação e as datas da primeira base.
+- **Reimportar:** envie a planilha alterada em Importar cards. Linhas **com Código** atualizam o card (título, pai, status, responsáveis, descrição e campos, incluindo datas); linhas **sem Código** criam cards novos; célula vazia mantém o valor atual. A tela mostra o que vai mudar (antes → depois) antes de gravar, e nada é gravado se houver erro.

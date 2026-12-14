@@ -6,7 +6,7 @@ import { dirname, extname, join, normalize, sep } from "node:path";
 import { abrirBanco, agora, confereSenha, semear } from "./db.js";
 import { ErroRegra } from "./dominio.js";
 import * as sv from "./servico.js";
-import { importar, modelo } from "./importar.js";
+import { exportar, importar, modelo } from "./importar.js";
 
 const PUBLICO = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
 const TIPOS_MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".png": "image/png" };
@@ -71,6 +71,8 @@ export function criarServidor(db, { producao = false, semLogin = false } = {}) {
     ["DELETE", /^\/api\/campos\/([\w-]+)$/, (u, b, [id]) => sv.excluirCampo(db, u, id)],
     ["POST", /^\/api\/usuarios$/, (u, b) => sv.criarUsuario(db, u, b)],
     ["PATCH", /^\/api\/usuarios\/([\w-]+)$/, (u, b, [id]) => sv.atualizarUsuario(db, u, id, b)],
+    ["POST", /^\/api\/boards\/([\w-]+)\/linhas-base$/, (u, b, [id]) => sv.criarLinhaBase(db, u, id, b.nome)],
+    ["DELETE", /^\/api\/linhas-base\/([\w-]+)$/, (u, b, [id]) => sv.excluirLinhaBase(db, u, id)],
     ["PUT", /^\/api\/prefs$/, (u, b) => sv.salvarPrefs(db, u, b)],
     ["GET", /^\/api\/estado$/, () => ({})],
   ];
@@ -101,11 +103,17 @@ export function criarServidor(db, { producao = false, semLogin = false } = {}) {
       const arquivo = modelo(db, u, url.searchParams.get("boardId") ?? "");
       return responder(res, 200, arquivo, { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": 'attachment; filename="modelo-importacao-cards.xlsx"' });
     }
+    if (req.method === "GET" && url.pathname === "/api/exportar") {
+      const boardId = url.searchParams.get("boardId") ?? "", epic = url.searchParams.get("epic") ?? "";
+      const b = sv.obterBoard(db, boardId), e = epic ? db.prepare("SELECT num FROM itens WHERE id=? AND board_id=?").get(epic, boardId) : null;
+      const nome = `cards-${b.prefixo}${e ? `-${b.prefixo}-${e.num}` : ""}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      return responder(res, 200, exportar(db, u, boardId, { epic }), { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${nome}"` });
+    }
     if (req.method === "POST" && url.pathname === "/api/importar") {
       // envio binário: o cabeçalho X-Requested-With impede envio por formulário de outro site (CSRF)
       if (req.headers["x-requested-with"] !== "quadros") throw new ErroRegra("Requisição não permitida.", 403);
       const simular = url.searchParams.get("simular") === "1";
-      const r = importar(db, u, url.searchParams.get("boardId") ?? "", await lerBinario(req), { simular });
+      const r = importar(db, u, url.searchParams.get("boardId") ?? "", await lerBinario(req), { simular, novaBase: url.searchParams.get("novaBase") ?? "" });
       return responder(res, 200, { ...r, ...(r.simulacao ? {} : { estado: estado(u.id) }) });
     }
     for (const [metodo, re, fn] of rotas) {

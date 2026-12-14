@@ -51,6 +51,9 @@ CREATE TABLE IF NOT EXISTS responsaveis (
 CREATE TABLE IF NOT EXISTS comentarios (
   id TEXT PRIMARY KEY, item_id TEXT NOT NULL REFERENCES itens(id) ON DELETE CASCADE,
   usuario_id TEXT NOT NULL REFERENCES usuarios(id), texto TEXT NOT NULL, criado INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS linhas_base (
+  id TEXT PRIMARY KEY, board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE, nome TEXT NOT NULL,
+  autor TEXT NOT NULL DEFAULT '', criada INTEGER NOT NULL, dados TEXT NOT NULL DEFAULT '{}');
 CREATE TABLE IF NOT EXISTS historico (
   id INTEGER PRIMARY KEY AUTOINCREMENT, item_id TEXT NOT NULL REFERENCES itens(id) ON DELETE CASCADE,
   usuario_id TEXT NOT NULL REFERENCES usuarios(id), acao TEXT NOT NULL, criado INTEGER NOT NULL);
@@ -72,6 +75,29 @@ export function abrirBanco(arquivo = ":memory:") {
   const db = new DatabaseSync(arquivo);
   db.exec(ESQUEMA);
   return db;
+}
+
+/* ===== Linhas de base: fotografia das datas planejadas (início e fim) de todos os cards de um board ===== */
+export function fotoDatas(db, boardId) {
+  const r = {};
+  for (const i of db.prepare("SELECT id,valores FROM itens WHERE board_id=?").all(boardId)) {
+    let v = {}; try { v = JSON.parse(i.valores || "{}"); } catch {}
+    if (v.f_ini || v.f_ent) r[i.id] = [v.f_ini ?? null, v.f_ent ?? null];
+  }
+  return r;
+}
+export function salvarLinhaBase(db, boardId, nome, autor = "") {
+  const n = db.prepare("SELECT COUNT(*) AS n FROM linhas_base WHERE board_id=?").get(boardId).n;
+  const id = novoId("lb");
+  db.prepare("INSERT INTO linhas_base (id,board_id,nome,autor,criada,dados) VALUES (?,?,?,?,?,?)")
+    .run(id, boardId, (String(nome ?? "").trim() || `Linha de base ${n + 1}`).slice(0, 80), autor, agora(), JSON.stringify(fotoDatas(db, boardId)));
+  return id;
+}
+/** A primeira linha de base é a do primeiro cronograma que entrou no board; só é criada se já houver cards com datas. */
+export function garantirLinhaBase1(db, boardId, autor = "") {
+  if (db.prepare("SELECT 1 FROM linhas_base WHERE board_id=? LIMIT 1").get(boardId)) return null;
+  if (!Object.keys(fotoDatas(db, boardId)).length) return null;
+  return salvarLinhaBase(db, boardId, "Linha de base 1 (original)", autor);
 }
 
 /** Executa fn dentro de uma transação (rollback em caso de erro). */
@@ -101,4 +127,5 @@ export function semear(db, { email, senha, nome = "Administrador" }) {
   }
   const ins = db.prepare("INSERT OR IGNORE INTO campos (id,nome,tipo,opcoes,expr,sistema,card,tipos,criado) VALUES (?,?,?,?,?,1,?,?,?)");
   for (const c of CAMPOS_PADRAO) ins.run(c.id, c.nome, c.tipo, c.opcoes ? JSON.stringify(c.opcoes) : null, null, c.card, JSON.stringify(c.tipos), t);
+  for (const b of db.prepare("SELECT id FROM boards").all()) garantirLinhaBase1(db, b.id, "migração");
 }
