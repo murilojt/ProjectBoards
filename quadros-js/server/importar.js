@@ -404,7 +404,7 @@ export function exportar(db, u, boardId, { epic = "" } = {}) {
   const linhasListas = [listas.map((l) => l.titulo), ...Array.from({ length: altura }, (_, r) => listas.map((l) => l.valores[r] ?? ""))];
   const validacoes = listas.map((l, k) => ({ sqref: `${l.col}2:${l.col}${total + 1}`, formula: `Listas!$${letra(k)}$2:$${letra(k)}$${l.valores.length + 1}` }));
   const instr = [["Como usar", ""],
-    ["Atualizar cards", "Altere as células que quiser (datas, status, responsáveis, título...) e importe a planilha de volta em Importar cards. Linhas com Código atualizam o card correspondente. Célula vazia = mantém o valor atual."],
+    ["Atualizar cards", "Altere as células que quiser (datas, status, responsáveis, título...) e importe a planilha de volta em Atualizar cronograma (menu Administração). Linhas com Código atualizam o card correspondente. Célula vazia = mantém o valor atual."],
     ["Cards novos", "Preencha uma linha sem Código (as últimas linhas já vêm numeradas na coluna ID). Informe o Tipo e o Título e, em Pai (ID), o ID da linha pai ou o código de um card existente."],
     ["Não altere", "A coluna Código, o Tipo de cards existentes e as colunas Início base e Fim base (são só informativas: mostram as datas da primeira linha de base). Não renomeie os cabeçalhos nem a aba Listas."],
     ["Datas", "dd/mm/aaaa. Data de entrega é preenchida sozinha quando o card entra numa coluna Concluído, mas pode ser editada aqui."],

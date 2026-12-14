@@ -50,7 +50,7 @@ const LB = {
 
 document.addEventListener("click", async (e) => {
   const el = e.target.closest("[data-a^='lb-']"); if (!el) return;
-  const b = board(), a = el.dataset.a;
+  const b = S.boards.find((x) => x.id === el.dataset.board) || board(), a = el.dataset.a;
   if (a === "lb-exp") { exportarCards(b.id, epicSel(b)); return; }
   if (a === "lb-save") {
     const n = LB.lista(b).length + 1;
