@@ -7,6 +7,8 @@ Regras:
   User Story    = cada "Tarefa" ou "Marco" do cronograma
   Status        = % avanço informado: 100% Concluído · >0% Em andamento · 0% A fazer
   Data entrega  = término planejado dos itens concluídos
+Formato "Modelo para importar" (aba Cronograma, colunas Nº/Nível/Atividade/Tipo/Início/Fim/.../Responsável/% concluído):
+  o nome do Epic vem do título da planilha sem o prefixo "SAP - Delivery - "; Nível 1 = Feature, Nível 2 = User Story, Nível 3 = Task.
 Uso:  python3 scripts/cronogramas-para-demo.py        (exige openpyxl)
 """
 import glob, json, os, re, sys, warnings
@@ -46,8 +48,65 @@ def conc_pai(filhos):
     ks = [f["k"] for f in filhos if f.get("k")]
     return max(ks) if ks else None
 
+def ler_bitrix(arq, ws):
+    titulo = str(ws.cell(1, 1).value or "")
+    nome = re.sub(r"^Cronograma do projeto:\s*", "", titulo).strip()
+    nome = re.sub(r"^SAP\s*-\s*Delivery\s*-\s*", "", nome).strip() or os.path.basename(arq)
+    linhas = []
+    for r in range(4, ws.max_row + 1):
+        v = [ws.cell(r, c).value for c in range(1, 13)]
+        if v[2] is None or not str(v[2]).strip() or v[1] is None: continue
+        linhas.append(dict(id=v[0], nivel=int(v[1]), titulo=str(v[2]).strip(), tipo=str(v[3] or "").strip(), ini=iso(v[4]), fim=iso(v[5]),
+                           resp=pessoas(v[8]), av=v[9], desc=str(v[10] or "").strip(), linha=r))
+    def no(l, tipo):
+        marco = l["tipo"] == "Marco"
+        ini, fim = l["ini"], l["fim"]
+        if marco and fim and ini != fim: ini = fim
+        c = col_de(l["av"])
+        d = l["desc"] or (f"Item {l['id']} do cronograma" + (" (marco)." if marco else "."))
+        return dict(t=tipo, n=l["titulo"], r=l["resp"], i=ini, f=fim, c=c, k=fim if c == 4 else None, d=d, h=[])
+    def fecha(n):  # pais: datas, status e responsáveis a partir dos filhos
+        if not n["h"]: return n
+        for h in n["h"]: fecha(h)
+        i, f = juntar(n["h"])
+        n["i"], n["f"] = n["i"] or i, n["f"] or f
+        n["c"] = col_pai(n["h"]); n["k"] = conc_pai(n["h"]) if n["c"] == 4 else None
+        if not n["r"]:
+            for h in n["h"]:
+                for p in h["r"]:
+                    if p not in n["r"]: n["r"].append(p)
+            n["r"] = n["r"][:3]
+        return n
+    feats, soltas, fase, us = [], [], None, None
+    for l in linhas:
+        if l["nivel"] == 1:
+            fase = no(l, "FEATURE"); feats.append(fase); us = None
+        elif l["nivel"] == 2:
+            us = no(l, "USER_STORY")
+            if fase is None:
+                AVISOS.append(f"{nome}: '{l['titulo']}' (linha {l['linha']}) está fora de uma fase; foi para a Feature 'Encerramento'.")
+                soltas.append(us)
+            else: fase["h"].append(us)
+        else:
+            if us is None: AVISOS.append(f"{nome}: '{l['titulo']}' (linha {l['linha']}) não tem item de nível 2 acima; ignorado."); continue
+            us["h"].append(no(l, "TASK"))
+    if soltas: feats.append(dict(t="FEATURE", n="Encerramento", r=[], i=None, f=None, c=0, k=None, d="", h=soltas))
+    for f in feats: fecha(f)
+    sem = sum(1 for l in linhas if not l["resp"] and l["nivel"] > 1)
+    if sem: AVISOS.append(f"{nome}: {sem} item(ns) sem responsável (ficam fora da Capacity).")
+    for l in linhas:
+        if l["nivel"] == 1 and l["av"] is not None:
+            f = next(x for x in feats if x["n"] == l["titulo"])
+            if (f["c"] == 4) != (l["av"] >= 0.999): AVISOS.append(f"{nome}: a fase '{l['titulo']}' diz {round(l['av'] * 100)}% concluído, mas os itens dela indicam o contrário; usei o status dos itens.")
+    ini, fim = juntar(feats)
+    c = col_pai(feats)
+    return dict(t="EPIC", n=nome, r=[], i=ini, f=fim, c=c, k=conc_pai(feats) if c == 4 else None,
+                d=f"Cronograma importado do modelo ({len(linhas)} linhas).", h=feats)
+
 def ler(arq):
     ws = openpyxl.load_workbook(arq, data_only=True).active
+    if str(ws.cell(3, 2).value or "").startswith("Nível"):
+        return ler_bitrix(arq, ws)
     cab = {str(ws.cell(r, 1).value or "").strip(): ws.cell(r, 3).value or ws.cell(r, 2).value for r in range(1, 9)}
     nome = str(cab.get("Nome do projeto") or os.path.basename(arq)).strip()
     linhas = []

@@ -125,3 +125,6 @@ python3 scripts/cronogramas-para-demo.py
 O script regrava os dados dentro de `docs/index.html`. Mapeamento: projeto → **Epic**; fase (linha "Resumo") → **Feature**; cada Tarefa ou Marco → **User Story**; tarefas soltas no nível das fases → Feature **Encerramento**. O status vem do % de avanço informado (100% Concluído, acima de 0% Em andamento, 0% A fazer) e a **Data de entrega** dos concluídos recebe o término planejado. Responsáveis viram usuários, sem o sufixo da empresa, por exemplo `(SWO)`. O repositório precisa continuar **privado**, porque esses arquivos têm dados reais de projetos.
 
 O nível **Initiative** (acima do Epic) existe no `quadros-js` e na demo; a versão Next.js/PostgreSQL da raiz continua com a hierarquia anterior (Epic → Feature → User Story → Task/Bug).
+
+## Carregar cronogramas na demo
+Coloque o `.xlsx` em `dados-cronogramas/` e rode `python3 scripts/cronogramas-para-demo.py`. O script entende o formato dos cronogramas antigos e o "Modelo para importar" (Nível 1 = Feature, Nível 2 = User Story, Nível 3 = Task; o título da planilha vira o Epic). Quem já tem a demo salva no navegador recebe só os projetos novos, sem perder o que editou.
