@@ -93,7 +93,7 @@ def ler_bitrix(arq, ws):
     if soltas: feats.append(dict(t="FEATURE", n="Encerramento", r=[], i=None, f=None, c=0, k=None, d="", h=soltas))
     for f in feats: fecha(f)
     sem = sum(1 for l in linhas if not l["resp"] and l["nivel"] > 1)
-    if sem: AVISOS.append(f"{nome}: {sem} item(ns) sem responsável (ficam fora da Capacity).")
+    if sem: AVISOS.append(f"{nome}: {sem} item(ns) sem responsável (ficam com {PADRAO}).")
     for l in linhas:
         if l["nivel"] == 1 and l["av"] is not None:
             f = next(x for x in feats if x["n"] == l["titulo"])
@@ -160,6 +160,12 @@ def ler(arq):
     c = col_pai(feats)
     return dict(t="EPIC", n=nome, r=gerente, i=ini, f=fim, c=c, k=conc_pai(feats) if c == 4 else None, d=desc, h=feats)
 
+PADRAO = "Murilo Tin"  # responsável dos cards que vêm sem responsável na planilha
+
+def preencher(n):
+    if not n["r"]: n["r"] = [PADRAO]
+    for h in n.get("h", []): preencher(h)
+
 def contar(n, acc):
     acc[n["t"]] += 1
     for h in n.get("h", []): contar(h, acc)
@@ -167,10 +173,11 @@ def contar(n, acc):
 def main():
     arqs = sorted(glob.glob(os.path.join(RAIZ, "dados-cronogramas", "*.xlsx")), key=lambda a: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", os.path.basename(a))])
     projetos = [ler(a) for a in arqs]
+    for p in projetos: preencher(p)
     nomes = []
     def coleta(n):
         for p in n.get("r", []):
-            if p not in nomes: nomes.append(p)
+            if p not in nomes and p != PADRAO: nomes.append(p)
         for h in n.get("h", []): coleta(h)
     for p in projetos: coleta(p)
     dados = dict(usuarios=sorted(nomes, key=str.casefold), projetos=projetos)
